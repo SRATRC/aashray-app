@@ -104,6 +104,20 @@
         "env": {
           "node": true
         }
+      },
+      {
+        "files": [
+          "src/app/**/_layout.tsx"
+        ],
+        "rules": {
+          "no-restricted-syntax": [
+            "error",
+            {
+              "selector": "JSXOpeningElement[name.object.name=\"Stack\"][name.property.name=\"Protected\"]:not(:has(JSXAttribute[name.name=\"redirectTo\"]))",
+              "message": "Every Stack.Protected needs redirectTo: SDK 58 renders a denied screen as a redirect."
+            }
+          ]
+        }
       }
     ]
   },
