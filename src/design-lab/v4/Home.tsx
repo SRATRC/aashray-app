@@ -5,7 +5,7 @@
 // ?show=empty|loading|error. Default has a pending payment. Lab only: ?scroll=<y> opens
 // scrolled, ?quote=<n>|long picks the thought.
 import { useIsFocused, useLocalSearchParams, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { Image, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   interpolate,
@@ -22,7 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { Backdrop, SOFT } from './Backdrop';
-import { QuickAddChip, quickAdd, useQuickAdded } from './QuickAdd';
+import { QuickAddChip, quickAdd, resetQuickAdds, useQuickAdded } from './QuickAdd';
 import { CardFab, FAB_SPACE } from './Tabs';
 import { setHidden } from './bookingsStore';
 import { Btn, Ico, ObjectSlot, Press, Txt, haptic, type IcoName, Bars } from './kit';
@@ -67,6 +67,11 @@ export default function Home() {
     quote?: string;
     meals?: string;
   }>();
+  // `?meals=0` starts the one-tap offer over each time it opens, so it can be shown again
+  // without reloading the app.
+  useLayoutEffect(() => {
+    if (p.meals === '0') resetQuickAdds();
+  }, [p.meals]);
   return (
     <HomeScreen
       key={`${p.show}-${p.scroll}-${p.name}-${p.quote}-${p.meals}`}

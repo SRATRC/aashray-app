@@ -16,8 +16,9 @@ function LabStack() {
 }
 
 export default function DesignLabLayout() {
-  // The worktree has no .env, so unrelated API calls elsewhere raise LogBox toasts.
-  // Hide them only while lab screens are mounted.
+  // In a dev build the app's own background work (push sign-up on a simulator, API calls with
+  // no .env) raises LogBox toasts over the mock screens. Hide the toasts only while lab screens
+  // are mounted; every message still prints in the Metro terminal.
   useEffect(() => {
     LogBox.ignoreAllLogs(true);
     return () => LogBox.ignoreAllLogs(false);

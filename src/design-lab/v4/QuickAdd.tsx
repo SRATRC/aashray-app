@@ -2,7 +2,7 @@
 // in 1 tap then why make them do 5 taps". Meals for a stay you already have are free for a
 // Mumukshu and need no choice (docs 05-food: free, and allowed because the stay covers the days),
 // so the chip on Home's Coming up card books them at once. Drawn in code like Moments.tsx.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import Animated, {
   Extrapolation,
   interpolate,
@@ -27,6 +27,10 @@ const APath = Animated.createAnimatedComponent(Path);
 export const useQuickAdded = create<{ done: Record<string, boolean> }>(() => ({ done: {} }));
 export function quickAdd(key: string) {
   useQuickAdded.setState((s) => ({ done: { ...s.done, [key]: true } }));
+}
+/** Forgets every one-tap add, so the offers show again (the lab's switch, each time it opens). */
+export function resetQuickAdds() {
+  useQuickAdded.setState({ done: {} });
 }
 
 const TICK = 15;
@@ -75,10 +79,20 @@ export function QuickAddChip({
     return () => list.forEach(clearTimeout);
   }, []);
 
-  // Booked without a tap here (another screen): show it booked, with no show.
-  useEffect(() => {
-    if (done && !busy.current) setShown(true);
-  }, [done]);
+  // Follows the store before paint. Booked without a tap here (another screen): show it booked,
+  // with no show. Unbooked (the lab's switch starts it over): the offer again, ready for a tap.
+  useLayoutEffect(() => {
+    if (done) {
+      if (!busy.current) setShown(true);
+      return;
+    }
+    busy.current = false;
+    setShown(false);
+    fill.set(0);
+    tick.set(0);
+    pop.set(1);
+    ring.set(0);
+  }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const run = () => {
     if (busy.current || shown) return;

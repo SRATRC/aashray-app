@@ -39,9 +39,10 @@ export const useDeepLinkHandler = ({
       'exp://192.168',
       'exp://localhost',
       'exp://127.0.0.1',
-      // Dev-only design lab: expo-router opens it itself, so the handler must not redirect it.
-      ...(__DEV__ ? ['aashray:///design-lab', 'aashray://design-lab'] : []),
     ];
+    // Dev-only design lab: expo-router opens it itself, so the handler must not redirect it.
+    // Exactly "design-lab", then the end, a path or a query.
+    if (__DEV__ && /^aashray:\/\/\/?design-lab(?:[/?]|$)/.test(url)) return true;
 
     return internalPatterns.some((pattern) => url.startsWith(pattern));
   }, []);
