@@ -10,7 +10,8 @@
     "lint": "eslint \"**/*.{js,jsx,ts,tsx}\" && prettier -c \"**/*.{js,jsx,ts,tsx,json}\"",
     "format": "eslint \"**/*.{js,jsx,ts,tsx}\" --fix && prettier \"**/*.{js,jsx,ts,tsx,json}\" --write",
     "web": "expo start --web",
-    "lint:undef": "eslint --no-eslintrc -c .eslintrc.undef.json --ext .js,.jsx src \"*.js\""
+    "lint:undef": "eslint --no-eslintrc -c .eslintrc.undef.json --ext .js,.jsx src \"*.js\"",
+    "lint:guards": "eslint \"src/app/**/_layout.*\""
   },
   "dependencies": {
     "@expo/metro-runtime": "~58.0.15",
@@ -113,8 +114,8 @@
           "no-restricted-syntax": [
             "error",
             {
-              "selector": "JSXOpeningElement[name.object.name=\"Stack\"][name.property.name=\"Protected\"]:not(:has(JSXAttribute[name.name=\"redirectTo\"]))",
-              "message": "Every Stack.Protected needs redirectTo: SDK 58 renders a denied screen as a redirect."
+              "selector": "JSXOpeningElement[name.property.name=\"Protected\"]:not(:has(JSXAttribute[name.name=\"redirectTo\"]))",
+              "message": "Every <Navigator>.Protected needs redirectTo: SDK 58 renders a denied screen as a redirect."
             }
           ]
         }
