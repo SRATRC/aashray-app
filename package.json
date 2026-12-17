@@ -107,7 +107,7 @@
       },
       {
         "files": [
-          "src/app/**/_layout.tsx"
+          "src/app/**/_layout.{tsx,ts,jsx,js}"
         ],
         "rules": {
           "no-restricted-syntax": [
