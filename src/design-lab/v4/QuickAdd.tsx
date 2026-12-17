@@ -86,6 +86,10 @@ export function QuickAddChip({
       if (!busy.current) setShown(true);
       return;
     }
+    // A tap's pending "show it booked" must not land after the reset (same array: the unmount
+    // cleanup holds it).
+    timers.current.forEach(clearTimeout);
+    timers.current.length = 0;
     busy.current = false;
     setShown(false);
     fill.set(0);
