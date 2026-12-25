@@ -450,12 +450,8 @@ const GuestAddons = () => {
     return Object.keys(adhyayanForm.adhyayan).length > 0 || adhyayanForm.guests.length > 0;
   }, [adhyayanForm]);
 
-  // Form submission state
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
   // Handle form submission
   const handleSubmit = useCallback(() => {
-    setIsSubmitting(true);
     let hasValidationError = false;
 
     // Validate and set Room Form data
@@ -492,8 +488,6 @@ const GuestAddons = () => {
     if (!hasValidationError) {
       router.push('/guestBooking/bookingReview');
     }
-
-    setIsSubmitting(false);
   }, [
     booking,
     isRoomFormEmpty,
@@ -592,7 +586,6 @@ const GuestAddons = () => {
           text="Continue"
           handlePress={handleSubmit}
           containerStyles="min-h-[52px] mb-8"
-          isLoading={isSubmitting}
         />
       </ShadowBox>
 

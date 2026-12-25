@@ -81,6 +81,17 @@ const OtherMumukshuForm: React.FC<OtherMumukshuFormProps> = ({
     });
   }, [mumukshuQueries.map((q: any) => q.data), mumukshuForm.mumukshus.length]);
 
+  // A new phone number is a new person: forget who the old number belonged to.
+  const handlePhoneChange = (index: number, mobno: string) =>
+    setMumukshuForm((prev: any) => ({
+      ...prev,
+      mumukshus: prev.mumukshus.map((person: any, i: number) => {
+        if (i !== index) return person;
+        const { cardno, issuedto, ...rest } = person;
+        return { ...rest, mobno };
+      }),
+    }));
+
   // Helper function to get API error message
   const getErrorMessage = (error: any) => {
     if (error?.message) {
@@ -124,13 +135,7 @@ const OtherMumukshuForm: React.FC<OtherMumukshuFormProps> = ({
             <FormField
               text="Phone Number"
               value={mumukshu.mobno}
-              handleChangeText={(e: any) => {
-                // const cleaned = cleanPhoneNumber(e);
-                // if (cleaned.length <= 10) {
-                //   handleMumukshuFormChange(index, 'mobno', cleaned);
-                // }
-                handleMumukshuFormChange(index, 'mobno', e);
-              }}
+              handleChangeText={(e: string) => handlePhoneChange(index, e)}
               otherStyles="mt-7"
               inputStyles="font-pmedium text-base"
               keyboardType="number-pad"

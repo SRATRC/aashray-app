@@ -57,6 +57,7 @@ const GuestForm: React.FC<GuestFormProps> = ({
       queryFn: () => verifyGuest(guest.mobno),
       enabled: guest.mobno?.length === 10,
       retry: false,
+      gcTime: 0, // a number that was new a minute ago can have a card now
     })),
   });
 
@@ -81,6 +82,17 @@ const GuestForm: React.FC<GuestFormProps> = ({
       }
     });
   }, [guestQueries.map((q: any) => q.data), guestForm.guests.length]);
+
+  // A new phone number is a new person: forget who the old number belonged to.
+  const handlePhoneChange = (index: number, mobno: string) =>
+    setGuestForm((prev: any) => ({
+      ...prev,
+      guests: prev.guests.map((person: any, i: number) => {
+        if (i !== index) return person;
+        const { cardno, issuedto, ...rest } = person;
+        return { ...rest, mobno, gender: cardno ? '' : rest.gender };
+      }),
+    }));
 
   // Helper function to get API error message
   const getErrorMessage = (error: any) => {
@@ -130,7 +142,7 @@ const GuestForm: React.FC<GuestFormProps> = ({
             <FormField
               text="Phone Number"
               value={guest.mobno}
-              handleChangeText={(e: string) => handleGuestFormChange(index, 'mobno', e)}
+              handleChangeText={(e: string) => handlePhoneChange(index, e)}
               otherStyles="mt-7"
               inputStyles="font-pmedium text-base"
               keyboardType="number-pad"

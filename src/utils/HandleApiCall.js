@@ -62,6 +62,10 @@ const handleAPICall = async (
   allowToast = true
 ) => {
   const requestId = generateRequestId();
+  const isRead = method.toUpperCase() === 'GET';
+  // Saving can be slow, and giving up early could make the member book twice.
+  const timeout = isRead ? 30000 : 120000;
+  const startedAt = Date.now();
 
   try {
     const { useDevBackend, devPrNumber } = useDevStore.getState();
@@ -118,7 +122,7 @@ const handleAPICall = async (
       params,
       data,
       headers,
-      // timeout: 10000,
+      timeout,
       validateStatus: () => true,
     });
 
@@ -132,8 +136,16 @@ const handleAPICall = async (
       throw err;
     }
   } catch (error) {
-    const correlationId = error.correlationId || error.response?.headers?.['x-request-id'] || requestId;
-    const errorMessage = error.response?.data?.message || error.message || 'An error occurred';
+    const correlationId =
+      error.correlationId || error.response?.headers?.['x-request-id'] || requestId;
+    // Android reports a timeout as a plain network error, so the clock decides there.
+    const timedOut =
+      error.code === 'ECONNABORTED' || (!error.status && Date.now() - startedAt >= timeout);
+    const errorMessage = timedOut
+      ? isRead
+        ? 'The server is slow. Please try again.'
+        : 'It may have gone through. Check first.'
+      : error.response?.data?.message || error.message || 'An error occurred';
     const status = error.response?.status ?? error.status;
     // validateStatus: () => true means axios never rejects on its own, so
     // error.response is never populated here — the response body travels

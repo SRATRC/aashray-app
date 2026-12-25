@@ -21,6 +21,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ShadowBox } from '../ShadowBox';
 import CustomButton from '../CustomButton';
 import handleAPICall from '@/src/utils/HandleApiCall';
+import { withGuestCards } from '@/src/utils/withGuestCards';
 import moment from 'moment';
 import CustomChipGroup from '../CustomChipGroup';
 import GuestForm from '../GuestForm';
@@ -718,12 +719,7 @@ const EventBooking = () => {
                             guests: guestForm.guests,
                           },
                           async (res: any) => {
-                            const mergedGuests = guestForm.guests.map(
-                              (guest: any, idx: number) => ({
-                                ...guest,
-                                ...(res.guests?.[idx] || {}),
-                              })
-                            );
+                            const mergedGuests = withGuestCards<any>(guestForm.guests, res.guests);
 
                             const guestInfoArray = mergedGuests.map((apiGuest: any) => ({
                               cardno: apiGuest.cardno,
