@@ -28,7 +28,7 @@ const LongerStayReason: React.FC<LongerStayReasonProps> = ({ validationData, val
     <View className="mb-4 mt-2 w-full gap-y-4 px-4">
       <Callout
         variant="warning"
-        message={`${nights} nights in 30 days. Staff approve anything over ${limit}.`}
+        message={`This makes ${nights} nights in 30 days. Staff approve anything over ${limit}.`}
       />
       {/* The reason can be about health, so it stays out of error replays. */}
       <Sentry.Mask>
