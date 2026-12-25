@@ -1,5 +1,6 @@
 import { View } from 'react-native';
 import React from 'react';
+import * as Sentry from '@sentry/react-native';
 import Callout from './Callout';
 import FormField from './FormField';
 
@@ -28,14 +29,17 @@ const LongerStayReason: React.FC<LongerStayReasonProps> = ({ validationData, val
         variant="warning"
         message={`Over ${stay.holdReasonMeta?.limit ?? 9} nights in 30 days. Staff will review this stay.`}
       />
-      <FormField
-        text="Reason for longer stay"
-        value={value}
-        placeholder="e.g. Seva, study, health"
-        handleChangeText={onChange}
-        autoCapitalize="sentences"
-        maxLength={255}
-      />
+      {/* The reason can be about health, so it stays out of error replays. */}
+      <Sentry.Mask>
+        <FormField
+          text="Reason for longer stay"
+          value={value}
+          placeholder="e.g. Seva, study, health"
+          handleChangeText={onChange}
+          autoCapitalize="sentences"
+          maxLength={255}
+        />
+      </Sentry.Mask>
     </View>
   );
 };

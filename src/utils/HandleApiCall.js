@@ -36,6 +36,7 @@ const SENSITIVE_KEYS = new Set([
   'razorpay_signature',
   'razorpay_payment_id',
   'razorpay_order_id',
+  'extra_stay_reason',
 ]);
 
 const scrubSensitiveData = (value) => {
