@@ -1,9 +1,10 @@
 import { View, Text, Alert } from 'react-native';
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useAuthStore, useBookingStore } from '@/src/stores';
 import { types } from '@/src/constants';
+import { keepPeople } from '@/src/utils/groupStays';
 import { useClosedDates } from '@/src/hooks/useClosedDates';
 import { useTabBarPadding } from '@/src/hooks/useTabBarPadding';
 import CustomCalender from '../CustomCalender';
@@ -105,6 +106,11 @@ const FlatBooking = () => {
   };
 
   const [guestForm, setGuestForm] = useState(INITIAL_GUEST_FORM);
+  useFocusEffect(
+    useCallback(() => {
+      if (!keepPeople()) setGuestForm(INITIAL_GUEST_FORM);
+    }, [])
+  );
   const addGuestForm = () => {
     setGuestForm((prev) => ({
       ...prev,
@@ -274,30 +280,14 @@ const FlatBooking = () => {
                     return matchingApiGuest ? matchingApiGuest.cardno : (formGuest as any).cardno;
                   });
 
-                  // Create the updated form object directly
-                  const updatedGuestForm = {
-                    ...guestForm,
+                  // Transform and save guest flat booking data
+                  const transformedData = {
+                    startDay: guestForm.startDay,
+                    endDay: guestForm.endDay,
                     guests: updatedGuests,
                   };
 
-                  // Update the state
-                  await new Promise((resolve) => {
-                    setGuestForm(() => {
-                      const newForm = updatedGuestForm;
-                      resolve(newForm);
-                      return newForm;
-                    });
-                  });
-
-                  // Transform and save guest flat booking data
-                  const transformedData = {
-                    startDay: updatedGuestForm.startDay,
-                    endDay: updatedGuestForm.endDay,
-                    guests: updatedGuestForm.guests,
-                  };
-
                   await updateGuestBooking('flat', transformedData);
-                  setGuestForm(INITIAL_GUEST_FORM);
                   router.push(`/guestBooking/${types.FLAT_DETAILS_TYPE}`);
                   setIsSubmitting(false);
                 },

@@ -4,7 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import { useRouter } from 'expo-router';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { types, dropdowns, status } from '@/src/constants';
-import { nobodyLeft } from '@/src/utils/groupStays';
+import { keepPeople } from '@/src/utils/groupStays';
 import { useAuthStore, useBookingStore } from '@/src/stores';
 import { useTabBarPadding } from '@/src/hooks/useTabBarPadding';
 import { useClosedDates } from '@/src/hooks/useClosedDates';
@@ -101,13 +101,7 @@ const RoomBooking = () => {
 
   useFocusEffect(
     useCallback(() => {
-      // Back from "Change dates": keep the people already typed in.
-      const store = useBookingStore.getState();
-      if (nobodyLeft(store.guestData) || nobodyLeft(store.mumukshuData)) {
-        store.setGuestData(({ validationData, ...rest }: any) => rest);
-        store.setMumukshuData(({ validationData, ...rest }: any) => rest);
-        return;
-      }
+      if (keepPeople()) return;
 
       setGuestForm(INITIAL_GUEST_FORM);
       setMumukshuForm(INITIAL_MUMUKSHU_FORM);
@@ -541,7 +535,6 @@ const RoomBooking = () => {
 
                             updateGuestBooking('room', temp);
                             setIsSubmitting(false);
-                            setGuestForm(INITIAL_GUEST_FORM);
                             router.push(`/guestBooking/${types.ROOM_DETAILS_TYPE}`);
                           },
                           () => {

@@ -1,7 +1,10 @@
 // People in a group stay: their names, who cannot be booked, and the booking without them.
 import { status } from '@/src/constants';
+import { useBookingStore } from '@/src/stores';
 
-const cardOf = (item: any) => item?.cardno ?? item?.mumukshu ?? item?.guest;
+// A guest flat keeps its people as plain card numbers.
+const cardOf = (item: any) =>
+  typeof item === 'string' ? item : (item?.cardno ?? item?.mumukshu ?? item?.guest);
 
 export const staysOf = (data: any): any[] => [
   ...(data?.validationData?.roomDetails ?? []),
@@ -20,7 +23,7 @@ export const nameOf = (data: any, cardno: string): string => {
     }
     return undefined;
   };
-  return find(data) ?? `Card ${cardno}`;
+  return find([data, useBookingStore.getState().guestInfo]) ?? `Card ${cardno}`;
 };
 
 export const refusedCards = (data: any): string[] =>
@@ -36,9 +39,19 @@ const withoutPeople = (value: any, cards: string[]): any => {
       .filter((item) => item?.mumukshus?.length !== 0 && item?.guests?.length !== 0);
   }
   if (value?.constructor !== Object) return value;
-  return Object.fromEntries(
+  const result = Object.fromEntries(
     Object.entries(value).map(([key, child]) => [key, withoutPeople(child, cards)])
   );
+  // The picker of an added stay keeps its own list of who is ticked.
+  for (const [people, ticks] of [
+    ['mumukshus', 'mumukshuIndices'],
+    ['guests', 'guestIndices'],
+  ]) {
+    if (!value[people] || !value[ticks]) continue;
+    const inOrder = [...value[ticks]].sort((a, b) => a - b);
+    result[ticks] = inOrder.filter((_, i) => !cards.includes(cardOf(value[people][i])));
+  }
+  return result;
 };
 
 const everyoneRefused = (data: any) =>
@@ -48,6 +61,15 @@ const isStayPrimary = (data: any) => data?.primary === 'room' || data?.primary =
 
 // Nobody is left to book, so the dates have to change.
 export const nobodyLeft = (data: any) => isStayPrimary(data) && everyoneRefused(data);
+
+// Back from "Change dates": true once, so the form keeps the people already typed in.
+export const keepPeople = () => {
+  const { guestData, mumukshuData, setGuestData, setMumukshuData } = useBookingStore.getState();
+  if (!nobodyLeft(guestData) && !nobodyLeft(mumukshuData)) return false;
+  setGuestData(({ validationData, ...rest }: any) => rest);
+  setMumukshuData(({ validationData, ...rest }: any) => rest);
+  return true;
+};
 
 // A stay added to another booking loses only the stay: the person keeps the rest.
 export const removeRefused = (data: any) => {
