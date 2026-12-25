@@ -42,7 +42,7 @@ const withoutPeople = (value: any, cards: string[]): any => {
 };
 
 const everyoneRefused = (data: any) =>
-  staysOf(data).every((stay) => stay.status === status.STATUS_NOT_AVAILABLE);
+  staysOf(data).length > 0 && refusedCards(data).length === staysOf(data).length;
 
 const isStayPrimary = (data: any) => data?.primary === 'room' || data?.primary === 'flat';
 
@@ -53,10 +53,12 @@ export const nobodyLeft = (data: any) => isStayPrimary(data) && everyoneRefused(
 export const removeRefused = (data: any) => {
   const cards = refusedCards(data);
   if (isStayPrimary(data)) return withoutPeople(data, cards);
+  const { room, validationData, ...rest } = data;
+  if (everyoneRefused(data)) return rest;
   return {
-    ...data,
-    room: everyoneRefused(data) ? undefined : withoutPeople(data.room, cards),
-    validationData: withoutPeople(data.validationData, cards),
+    ...rest,
+    room: withoutPeople(room, cards),
+    validationData: withoutPeople(validationData, cards),
   };
 };
 
