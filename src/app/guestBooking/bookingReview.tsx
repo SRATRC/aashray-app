@@ -16,7 +16,7 @@ import GuestEventBookingDetails from '@/src/components/booking details cards/Gue
 import GuestFlatBookingDetails from '@/src/components/booking details cards/GuestFlatBookingDetails';
 import PageHeader from '@/src/components/PageHeader';
 import CustomButton from '@/src/components/CustomButton';
-import CannotBook, { isAnyoneRefused } from '@/src/components/CannotBook';
+import { continueLabel, refusedCards, removeRefused } from '@/src/utils/groupStays';
 import handleAPICall from '@/src/utils/HandleApiCall';
 import CustomModal from '@/src/components/CustomModal';
 import useScreenSettled from '@/src/hooks/useScreenSettled';
@@ -156,6 +156,8 @@ const guestBookingReview = () => {
       0
     ) || 0);
 
+  const someoneRefused = refusedCards(guestData).length > 0;
+
   return (
     <SafeAreaView className="h-full bg-white" edges={['top', 'right', 'left']}>
       <ScrollView
@@ -169,8 +171,6 @@ const guestBookingReview = () => {
         {guestData.flat && <GuestFlatBookingDetails containerStyles={'mt-2'} />}
         {guestData.adhyayan && <GuestAdhyayanBookingDetails containerStyles={'mt-2'} />}
         {guestData.food && <GuestFoodBookingDetails containerStyles={'mt-2'} />}
-
-        <CannotBook validationData={validationData} />
 
         {validationData && validationData.totalCharge > 0 && (
           <View className="mt-4 w-full px-4">
@@ -448,10 +448,10 @@ const guestBookingReview = () => {
       </ScrollView>
 
       <ShadowBox className="w-full border-t border-gray-200 bg-white px-4 py-4">
-        {isAnyoneRefused(validationData) ? (
+        {someoneRefused ? (
           <CustomButton
-            text="Go Back"
-            handlePress={() => router.back()}
+            text={continueLabel(guestData)}
+            handlePress={() => setGuestData(removeRefused)}
             containerStyles="mb-8 min-h-[52px]"
           />
         ) : validationData && validationData.totalCharge - totalCredits > 0 ? (

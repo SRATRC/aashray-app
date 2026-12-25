@@ -55,6 +55,7 @@ const FlatBooking = () => {
       from,
       to: from === to ? to : moment(to).subtract(1, 'day').format('YYYY-MM-DD'),
       kind,
+      checkoutOnFirstDay: true,
     }));
   const [isSubmitting, setIsSubmitting] = useState(false);
 

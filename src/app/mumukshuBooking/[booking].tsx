@@ -9,7 +9,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { ShadowBox } from '@/src/components/ShadowBox';
 import { prepareMumukshuRequestBody } from '@/src/utils/preparingRequestBody';
 import { useAuthStore, useBookingStore } from '@/src/stores';
-import CannotBook, { isAnyoneRefused } from '@/src/components/CannotBook';
+import { continueLabel, refusedCards, removeRefused } from '@/src/utils/groupStays';
 import PageHeader from '@/src/components/PageHeader';
 import CustomButton from '@/src/components/CustomButton';
 import MumukshuRoomBookingDetails from '@/src/components/booking details cards/MumukshuRoomBookingDetails';
@@ -679,6 +679,8 @@ const MumukshuAddons = () => {
     router.back();
   }, [router]);
 
+  const someoneRefused = refusedCards(mumukshuData).length > 0;
+
   return (
     <SafeAreaView className="h-full bg-white" edges={['right', 'top', 'left']}>
       <KeyboardAwareScrollView
@@ -703,8 +705,6 @@ const MumukshuAddons = () => {
           <MumukshuFlatBookingDetails containerStyles="mt-2" />
         )}
 
-        <CannotBook validationData={validationData} />
-
         {booking === types.EVENT_DETAILS_TYPE ? (
           <Callout
             variant="warning"
@@ -715,72 +715,74 @@ const MumukshuAddons = () => {
           <View className="mt-4" />
         )}
 
-        <View className="w-full px-4">
-          <Text className="mb-2 font-psemibold text-xl text-secondary">Add Ons</Text>
+        {!someoneRefused && (
+          <View className="w-full px-4">
+            <Text className="mb-2 font-psemibold text-xl text-secondary">Add Ons</Text>
 
-          {/* MUMUKSHU ROOM BOOKING COMPONENT */}
-          {![types.ROOM_DETAILS_TYPE, types.FLAT_DETAILS_TYPE].includes(booking as string) && (
-            <MumukshuRoomAddon
-              roomForm={roomForm}
-              setRoomForm={setRoomForm}
-              addRoomForm={addRoomForm}
-              reomveRoomForm={removeRoomForm}
-              updateRoomForm={updateRoomForm}
-              resetRoomForm={resetRoomForm}
+            {/* MUMUKSHU ROOM BOOKING COMPONENT */}
+            {![types.ROOM_DETAILS_TYPE, types.FLAT_DETAILS_TYPE].includes(booking as string) && (
+              <MumukshuRoomAddon
+                roomForm={roomForm}
+                setRoomForm={setRoomForm}
+                addRoomForm={addRoomForm}
+                reomveRoomForm={removeRoomForm}
+                updateRoomForm={updateRoomForm}
+                resetRoomForm={resetRoomForm}
+                mumukshu_dropdown={mumukshu_dropdown}
+                isDatePickerVisible={isDatePickerVisible}
+                setDatePickerVisibility={toggleDatePicker}
+                onToggle={(isOpen) => toggleAddon('room', isOpen)}
+              />
+            )}
+
+            {/* MUMUKSHU FOOD BOOKING COMPONENT */}
+            <MumukshuFoodAddon
+              foodForm={foodForm}
+              setFoodForm={setFoodForm}
+              addFoodForm={addFoodForm}
+              resetFoodForm={resetFoodForm}
+              reomveFoodForm={removeFoodForm}
+              updateFoodForm={updateFoodForm}
               mumukshu_dropdown={mumukshu_dropdown}
               isDatePickerVisible={isDatePickerVisible}
               setDatePickerVisibility={toggleDatePicker}
-              onToggle={(isOpen) => toggleAddon('room', isOpen)}
+              onToggle={(isOpen) => toggleAddon('food', isOpen)}
             />
-          )}
 
-          {/* MUMUKSHU FOOD BOOKING COMPONENT */}
-          <MumukshuFoodAddon
-            foodForm={foodForm}
-            setFoodForm={setFoodForm}
-            addFoodForm={addFoodForm}
-            resetFoodForm={resetFoodForm}
-            reomveFoodForm={removeFoodForm}
-            updateFoodForm={updateFoodForm}
-            mumukshu_dropdown={mumukshu_dropdown}
-            isDatePickerVisible={isDatePickerVisible}
-            setDatePickerVisibility={toggleDatePicker}
-            onToggle={(isOpen) => toggleAddon('food', isOpen)}
-          />
+            {/* MUMUKSHU ADHYAYAN BOOKING COMPONENT */}
+            {!(booking === types.ADHYAYAN_DETAILS_TYPE || booking === types.EVENT_DETAILS_TYPE) && (
+              <MumukshuAdhyayanAddon
+                adhyayanForm={adhyayanForm}
+                setAdhyayanForm={setAdhyayanForm}
+                updateAdhyayanForm={updateAdhyayanForm}
+                INITIAL_ADHYAYAN_FORM={createInitialAdhyayanForm()}
+                mumukshu_dropdown={mumukshu_dropdown}
+              />
+            )}
 
-          {/* MUMUKSHU ADHYAYAN BOOKING COMPONENT */}
-          {!(booking === types.ADHYAYAN_DETAILS_TYPE || booking === types.EVENT_DETAILS_TYPE) && (
-            <MumukshuAdhyayanAddon
-              adhyayanForm={adhyayanForm}
-              setAdhyayanForm={setAdhyayanForm}
-              updateAdhyayanForm={updateAdhyayanForm}
-              INITIAL_ADHYAYAN_FORM={createInitialAdhyayanForm()}
-              mumukshu_dropdown={mumukshu_dropdown}
-            />
-          )}
-
-          {/* MUMUKSHU TRAVEL BOOKING COMPONENT */}
-          {booking !== types.TRAVEL_DETAILS_TYPE && (
-            <MumukshuTravelAddon
-              travelForm={travelForm}
-              setTravelForm={setTravelForm}
-              addTravelForm={addTravelForm}
-              updateTravelForm={updateTravelForm}
-              resetTravelForm={resetTravelForm}
-              removeTravelForm={removeTravelForm}
-              mumukshu_dropdown={mumukshu_dropdown}
-              isDatePickerVisible={isDatePickerVisible}
-              setDatePickerVisibility={toggleDatePicker}
-              onToggle={(isOpen) => toggleAddon('travel', isOpen)}
-            />
-          )}
-        </View>
+            {/* MUMUKSHU TRAVEL BOOKING COMPONENT */}
+            {booking !== types.TRAVEL_DETAILS_TYPE && (
+              <MumukshuTravelAddon
+                travelForm={travelForm}
+                setTravelForm={setTravelForm}
+                addTravelForm={addTravelForm}
+                updateTravelForm={updateTravelForm}
+                resetTravelForm={resetTravelForm}
+                removeTravelForm={removeTravelForm}
+                mumukshu_dropdown={mumukshu_dropdown}
+                isDatePickerVisible={isDatePickerVisible}
+                setDatePickerVisibility={toggleDatePicker}
+                onToggle={(isOpen) => toggleAddon('travel', isOpen)}
+              />
+            )}
+          </View>
+        )}
       </KeyboardAwareScrollView>
 
       <ShadowBox className="w-full border-t border-gray-200 bg-white px-4 py-4">
         <CustomButton
-          text={isAnyoneRefused(validationData) ? 'Go Back' : 'Continue'}
-          handlePress={isAnyoneRefused(validationData) ? () => router.back() : handleSubmit}
+          text={someoneRefused ? continueLabel(mumukshuData) : 'Continue'}
+          handlePress={someoneRefused ? () => setMumukshuData(removeRefused) : handleSubmit}
           containerStyles="min-h-[52px] mb-8"
           isLoading={isSubmitting}
         />

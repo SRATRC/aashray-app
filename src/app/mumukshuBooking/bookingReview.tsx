@@ -11,7 +11,7 @@ import { prepareMumukshuRequestBody } from '@/src/utils/preparingRequestBody';
 import { Ionicons } from '@expo/vector-icons';
 import PageHeader from '@/src/components/PageHeader';
 import CustomButton from '@/src/components/CustomButton';
-import CannotBook, { isAnyoneRefused } from '@/src/components/CannotBook';
+import { continueLabel, refusedCards, removeRefused } from '@/src/utils/groupStays';
 import handleAPICall from '@/src/utils/HandleApiCall';
 import MumukshuAdhyayanBookingDetails from '@/src/components/booking details cards/MumukshuAdhyayanBookingDetails';
 import MumukshuRoomBookingDetails from '@/src/components/booking details cards/MumukshuRoomBookingDetails';
@@ -235,6 +235,8 @@ const mumukshuBookingReview = () => {
         )
       : 0);
 
+  const someoneRefused = refusedCards(mumukshuData).length > 0;
+
   return (
     <SafeAreaView className="h-full bg-white" edges={['top', 'left', 'right']}>
       <ScrollView
@@ -249,8 +251,6 @@ const mumukshuBookingReview = () => {
         {mumukshuData.travel && <MumukshuTravelBookingDetails containerStyles={'mt-2'} />}
         {mumukshuData.utsav && <MumukshuEventBookingDetails containerStyles={'mt-2'} />}
         {mumukshuData.flat && <MumukshuFlatBookingDetails containerStyles={'mt-2'} />}
-
-        <CannotBook validationData={validationData} />
 
         {validationData && validationData.totalCharge > 0 && (
           <View className="mt-4 w-full px-4">
@@ -529,10 +529,10 @@ const mumukshuBookingReview = () => {
       </ScrollView>
 
       <ShadowBox className="w-full border-t border-gray-200 bg-white px-4 py-4">
-        {isAnyoneRefused(validationData) ? (
+        {someoneRefused ? (
           <CustomButton
-            text="Go Back"
-            handlePress={() => router.back()}
+            text={continueLabel(mumukshuData)}
+            handlePress={() => setMumukshuData(removeRefused)}
             containerStyles="mb-8 min-h-[52px]"
           />
         ) : validationData && validationData.totalCharge - totalCredits > 0 ? (

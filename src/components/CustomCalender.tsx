@@ -3,26 +3,44 @@ import { View, Text } from 'react-native';
 import { colors } from '../constants';
 import { Calendar } from 'react-native-calendars';
 import moment from 'moment';
+import Callout from './Callout';
 import type { ClosedPeriod } from '../hooks/useClosedDates';
 
 const MIN_DATE = moment(new Date()).add(1, 'days').format('YYYY-MM-DD');
 
-const CLOSED = { background: colors.gray_200, text: colors.gray_500 };
-const WAITLIST = { background: '#FEF3C7', text: '#b45309' };
-const ATTENDING = { background: colors.secondary_50, text: colors.black };
+const WAITING_DOT = '#D97706';
+const CROSSED_OUT = { color: colors.gray_400, textDecorationLine: 'line-through' as const };
 
-const describePeriod = ({ kind, name, attending }: ClosedPeriod) => {
-  if (kind === 'waitlist') return { ...WAITLIST, label: 'Waiting list' };
-  if (kind === 'closed') return { ...CLOSED, label: 'Closed' };
-  return attending
-    ? { ...ATTENDING, label: `${name} (you are attending)` }
-    : { ...CLOSED, label: `Closed for ${name}` };
+const isWaitlist = (period: ClosedPeriod) => period.kind === 'waitlist';
+const isClosed = (period: ClosedPeriod) => !isWaitlist(period) && !period.attending;
+
+const formatPeriod = ({ from, to }: ClosedPeriod) => {
+  if (from === to) return moment(from).format('D MMM');
+  const sameMonth = from.slice(0, 7) === to.slice(0, 7);
+  return `${moment(from).format(sameMonth ? 'D' : 'D MMM')} – ${moment(to).format('D MMM')}`;
 };
 
-const formatPeriod = ({ from, to }: ClosedPeriod) =>
-  from === to
-    ? moment(from).format('D MMM')
-    : `${moment(from).format('D MMM')} - ${moment(to).format('D MMM')}`;
+// What the member should know about the dates just picked.
+const describePick = (periods: ClosedPeriod[], start?: string, end?: string) => {
+  if (!start) return null;
+  const hit = periods.filter(
+    ({ from, to, checkoutOnFirstDay }) =>
+      start <= to &&
+      (end && end > start && checkoutOnFirstDay ? end > from : (end || start) >= from)
+  );
+  const closed = hit.find(isClosed);
+  if (closed) {
+    const why = closed.name ? `Closed for ${closed.name}` : 'Closed';
+    return { variant: 'error' as const, message: `${why}, ${formatPeriod(closed)}` };
+  }
+  const waitlist = hit.find(isWaitlist);
+  return (
+    waitlist && {
+      variant: 'warning' as const,
+      message: `Waiting list, ${formatPeriod(waitlist)}. Staff will confirm.`,
+    }
+  );
+};
 
 interface CustomCalenderProps {
   type?: any;
@@ -51,28 +69,36 @@ const CustomCalender: React.FC<CustomCalenderProps> = ({
   const [disableLeftArrow, setDisableLeftArrow] = useState(false);
   const [visibleMonth, setVisibleMonth] = useState(moment(minDate || MIN_DATE).format('YYYY-MM'));
 
-  // Closed days are only coloured, not disabled: some stays may still end on the first one.
+  // Closed days can still be tapped: some stays may end on the first one, and a tap says why.
   const closedDays: any = {};
-  for (const period of closedPeriods) {
-    const { background, text } = describePeriod(period);
+  for (const period of [...closedPeriods].sort(
+    (a, b) => Number(isClosed(a)) - Number(isClosed(b))
+  )) {
+    const crossedOut =
+      type === 'period'
+        ? { customTextStyle: CROSSED_OUT }
+        : { customStyles: { text: CROSSED_OUT } };
+    const dot = { marked: true, dotColor: isWaitlist(period) ? WAITING_DOT : colors.orange };
     for (const d = moment(period.from); d.isSameOrBefore(period.to); d.add(1, 'days')) {
-      const day = d.format('YYYY-MM-DD');
-      // Where periods overlap, the server refuses the stay, so a waiting list never hides a closure.
-      if (period.kind === 'waitlist' && closedDays[day]) continue;
-      closedDays[day] =
-        type === 'period'
-          ? {
-              color: background,
-              textColor: text,
-              startingDay: day === period.from,
-              endingDay: day === period.to,
-            }
-          : { selected: true, selectedColor: background, selectedTextColor: text };
+      closedDays[d.format('YYYY-MM-DD')] = isClosed(period) ? crossedOut : dot;
     }
   }
-  const closedThisMonth = closedPeriods.filter(
-    ({ from, to }) => from.slice(0, 7) <= visibleMonth && to.slice(0, 7) >= visibleMonth
+  const dotsThisMonth = closedPeriods.filter(
+    (period) =>
+      !isClosed(period) &&
+      period.from.slice(0, 7) <= visibleMonth &&
+      period.to.slice(0, 7) >= visibleMonth
   );
+  const legend = [
+    ...(dotsThisMonth.some(isWaitlist) ? [{ dot: WAITING_DOT, label: 'Waiting list' }] : []),
+    ...dotsThisMonth
+      .filter((period) => !isWaitlist(period))
+      .map((period) => ({ dot: colors.orange, label: `You are at ${period.name}` })),
+  ];
+  const pick =
+    type === 'period'
+      ? describePick(closedPeriods, startDay, endDay)
+      : describePick(closedPeriods, selectedDay);
 
   const handlePeriodPress = (day: any) => {
     if (startDay && !endDay) {
@@ -140,24 +166,23 @@ const CustomCalender: React.FC<CustomCalenderProps> = ({
                 },
               }
         }
-        markingType={type}
+        markingType={type ?? 'custom'}
         theme={{
           arrowColor: colors.orange,
           todayTextColor: colors.orange,
         }}
       />
-      {closedThisMonth.map((period) => {
-        const { background, label } = describePeriod(period);
-        return (
-          <View
-            key={`${period.from}-${period.to}-${label}`}
-            className="mt-2 flex-row items-center gap-x-2 px-2">
-            <View className="h-3 w-3 rounded-full" style={{ backgroundColor: background }} />
-            <Text className="flex-1 font-pregular text-sm text-gray-600">{label}</Text>
-            <Text className="font-pregular text-sm text-gray-600">{formatPeriod(period)}</Text>
-          </View>
-        );
-      })}
+      {legend.length > 0 && (
+        <View className="mt-2 flex-row flex-wrap gap-x-4 gap-y-1 px-4">
+          {legend.map(({ dot, label }) => (
+            <View key={label} className="flex-row items-center gap-x-2">
+              <View className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: dot }} />
+              <Text className="font-pregular text-xs text-gray-500">{label}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+      {pick && <Callout variant={pick.variant} message={pick.message} overrideStyle="mt-4" />}
     </View>
   );
 };

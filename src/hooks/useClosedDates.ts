@@ -8,6 +8,7 @@ export interface ClosedPeriod {
   kind: 'closed' | 'waitlist' | 'utsav';
   name?: string;
   attending?: boolean;
+  checkoutOnFirstDay?: boolean;
 }
 
 // The calendar works without this list, so an older server or no network shows no error.
@@ -23,7 +24,13 @@ export const useClosedDates = (): ClosedPeriod[] => {
           '/stay/closed-dates',
           { cardno },
           null,
-          (res: any) => resolve(res.data),
+          (res: any) =>
+            resolve(
+              res.data.map((period: ClosedPeriod) => ({
+                ...period,
+                checkoutOnFirstDay: period.kind === 'utsav',
+              }))
+            ),
           () => {},
           (error: any) => reject(new Error(error.message)),
           false

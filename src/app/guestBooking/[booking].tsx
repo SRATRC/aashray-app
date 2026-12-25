@@ -10,7 +10,7 @@ import { prepareGuestRequestBody } from '@/src/utils/preparingRequestBody';
 import { FontAwesome } from '@expo/vector-icons';
 import { ShadowBox } from '@/src/components/ShadowBox';
 import CustomButton from '@/src/components/CustomButton';
-import CannotBook, { isAnyoneRefused } from '@/src/components/CannotBook';
+import { continueLabel, refusedCards, removeRefused } from '@/src/utils/groupStays';
 import PageHeader from '@/src/components/PageHeader';
 import GuestRoomBookingDetails from '@/src/components/booking details cards/GuestRoomBookingDetails';
 import GuestAdhyayanBookingDetails from '@/src/components/booking details cards/GuestAdhyayanBookingDetails';
@@ -515,6 +515,8 @@ const GuestAddons = () => {
     router.back();
   }, [router]);
 
+  const someoneRefused = refusedCards(guestData).length > 0;
+
   return (
     <SafeAreaView className="h-full bg-white" edges={['right', 'top', 'left']}>
       <KeyboardAwareScrollView
@@ -532,8 +534,6 @@ const GuestAddons = () => {
           <GuestAdhyayanBookingDetails containerStyles="mt-2" />
         )}
 
-        <CannotBook validationData={validationData} />
-
         {booking === types.EVENT_DETAILS_TYPE ? (
           <Callout
             variant="warning"
@@ -544,56 +544,58 @@ const GuestAddons = () => {
           <View className="mt-4" />
         )}
 
-        <View className="w-full px-4">
-          <Text className="mb-2 font-psemibold text-xl text-secondary">Add Ons</Text>
+        {!someoneRefused && (
+          <View className="w-full px-4">
+            <Text className="mb-2 font-psemibold text-xl text-secondary">Add Ons</Text>
 
-          {/* GUEST ROOM BOOKING COMPONENT */}
-          {![types.ROOM_DETAILS_TYPE, types.FLAT_DETAILS_TYPE].includes(booking) && (
-            <GuestRoomAddon
-              roomForm={roomForm}
-              setRoomForm={setRoomForm}
-              addRoomForm={addRoomForm}
-              reomveRoomForm={removeRoomForm}
-              updateRoomForm={updateRoomForm}
-              INITIAL_ROOM_FORM={createInitialRoomForm()}
+            {/* GUEST ROOM BOOKING COMPONENT */}
+            {![types.ROOM_DETAILS_TYPE, types.FLAT_DETAILS_TYPE].includes(booking) && (
+              <GuestRoomAddon
+                roomForm={roomForm}
+                setRoomForm={setRoomForm}
+                addRoomForm={addRoomForm}
+                reomveRoomForm={removeRoomForm}
+                updateRoomForm={updateRoomForm}
+                INITIAL_ROOM_FORM={createInitialRoomForm()}
+                guest_dropdown={guest_dropdown}
+                isDatePickerVisible={isDatePickerVisible}
+                setDatePickerVisibility={toggleDatePicker}
+                onToggle={(isOpen) => toggleAddon('room', isOpen)}
+              />
+            )}
+
+            {/* GUEST FOOD BOOKING COMPONENT */}
+            <GuestFoodAddon
+              foodForm={foodForm}
+              setFoodForm={setFoodForm}
+              addFoodForm={addFoodForm}
+              resetFoodForm={resetFoodForm}
+              reomveFoodForm={removeFoodForm}
+              updateFoodForm={updateFoodForm}
               guest_dropdown={guest_dropdown}
               isDatePickerVisible={isDatePickerVisible}
               setDatePickerVisibility={toggleDatePicker}
-              onToggle={(isOpen) => toggleAddon('room', isOpen)}
+              onToggle={(isOpen) => toggleAddon('food', isOpen)}
             />
-          )}
 
-          {/* GUEST FOOD BOOKING COMPONENT */}
-          <GuestFoodAddon
-            foodForm={foodForm}
-            setFoodForm={setFoodForm}
-            addFoodForm={addFoodForm}
-            resetFoodForm={resetFoodForm}
-            reomveFoodForm={removeFoodForm}
-            updateFoodForm={updateFoodForm}
-            guest_dropdown={guest_dropdown}
-            isDatePickerVisible={isDatePickerVisible}
-            setDatePickerVisibility={toggleDatePicker}
-            onToggle={(isOpen) => toggleAddon('food', isOpen)}
-          />
-
-          {/* GUEST ADHYAYAN BOOKING COMPONENT */}
-          {![types.ADHYAYAN_DETAILS_TYPE, types.EVENT_DETAILS_TYPE].includes(booking) && (
-            <GuestAdhyayanAddon
-              adhyayanForm={adhyayanForm}
-              setAdhyayanForm={setAdhyayanForm}
-              updateAdhyayanForm={updateAdhyayanForm}
-              INITIAL_ADHYAYAN_FORM={createInitialAdhyayanForm()}
-              guest_dropdown={guest_dropdown}
-            />
-          )}
-        </View>
+            {/* GUEST ADHYAYAN BOOKING COMPONENT */}
+            {![types.ADHYAYAN_DETAILS_TYPE, types.EVENT_DETAILS_TYPE].includes(booking) && (
+              <GuestAdhyayanAddon
+                adhyayanForm={adhyayanForm}
+                setAdhyayanForm={setAdhyayanForm}
+                updateAdhyayanForm={updateAdhyayanForm}
+                INITIAL_ADHYAYAN_FORM={createInitialAdhyayanForm()}
+                guest_dropdown={guest_dropdown}
+              />
+            )}
+          </View>
+        )}
       </KeyboardAwareScrollView>
 
       <ShadowBox className="w-full border-t border-gray-200 bg-white px-4 py-4">
         <CustomButton
-          text={isAnyoneRefused(validationData) ? 'Go Back' : 'Continue'}
-          handlePress={isAnyoneRefused(validationData) ? () => router.back() : handleSubmit}
+          text={someoneRefused ? continueLabel(guestData) : 'Continue'}
+          handlePress={someoneRefused ? () => setGuestData(removeRefused) : handleSubmit}
           containerStyles="min-h-[52px] mb-8"
           isLoading={isSubmitting}
         />
