@@ -10,6 +10,7 @@ import { useQuery } from '@tanstack/react-query';
 import { prepareMumukshuRequestBody } from '@/src/utils/preparingRequestBody';
 import { Ionicons } from '@expo/vector-icons';
 import PageHeader from '@/src/components/PageHeader';
+import LongerStayReason, { isOverNightLimit } from '@/src/components/LongerStayReason';
 import CustomButton from '@/src/components/CustomButton';
 import handleAPICall from '@/src/utils/HandleApiCall';
 import MumukshuAdhyayanBookingDetails from '@/src/components/booking details cards/MumukshuAdhyayanBookingDetails';
@@ -96,6 +97,7 @@ const mumukshuBookingReview = () => {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPayLaterModal, setShowPayLaterModal] = useState(false);
+  const [extraStayReason, setExtraStayReason] = useState('');
 
   // Bottom sheet refs for room and flat charges
   const roomChargeBottomSheetRef = useRef<BottomSheetModal>(null);
@@ -168,6 +170,12 @@ const mumukshuBookingReview = () => {
       }
     : validationData;
 
+  const overNightLimit = isOverNightLimit(validationData);
+  const canSubmit = !!validationData && (!overNightLimit || !!extraStayReason.trim());
+  const bookingPayload = overNightLimit
+    ? { ...transformedData, extra_stay_reason: extraStayReason.trim() }
+    : transformedData;
+
   // Force refetch validation when screen comes into focus
   useFocusEffect(
     useCallback(() => {
@@ -194,7 +202,7 @@ const mumukshuBookingReview = () => {
         setIsSubmitting(false);
       };
 
-      const payLaterPayload = { ...transformedData, pay_later: true };
+      const payLaterPayload = { ...bookingPayload, pay_later: true };
       await handleAPICall('POST', '/mumukshu/booking', null, payLaterPayload, onSuccess, onFinally);
     } catch (error: any) {
       setIsSubmitting(false);
@@ -241,6 +249,12 @@ const mumukshuBookingReview = () => {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 20 }}>
         <PageHeader title="Review Booking" />
+
+        <LongerStayReason
+          validationData={validationData}
+          value={extraStayReason}
+          onChange={setExtraStayReason}
+        />
 
         {mumukshuData.room && <MumukshuRoomBookingDetails containerStyles={'mt-2'} />}
         {mumukshuData.adhyayan && <MumukshuAdhyayanBookingDetails containerStyles={'mt-2'} />}
@@ -573,7 +587,7 @@ const mumukshuBookingReview = () => {
                     'POST',
                     '/mumukshu/booking',
                     null,
-                    transformedData,
+                    bookingPayload,
                     onSuccess,
                     onFinally
                   );
@@ -583,7 +597,7 @@ const mumukshuBookingReview = () => {
               }}
               containerStyles="flex-1 min-h-[52px]"
               isLoading={isSubmitting}
-              isDisabled={!validationData}
+              isDisabled={!canSubmit}
               variant="solid"
             />
             <CustomButton
@@ -591,7 +605,7 @@ const mumukshuBookingReview = () => {
               handlePress={() => setShowPayLaterModal(true)}
               containerStyles="flex-1 min-h-[52px]"
               isLoading={isSubmitting}
-              isDisabled={!validationData}
+              isDisabled={!canSubmit}
               variant="outline"
             />
           </View>
@@ -613,7 +627,7 @@ const mumukshuBookingReview = () => {
                   'POST',
                   '/mumukshu/booking',
                   null,
-                  transformedData,
+                  bookingPayload,
                   onSuccess,
                   onFinally
                 );
@@ -623,7 +637,7 @@ const mumukshuBookingReview = () => {
             }}
             containerStyles="mb-8 min-h-[52px]"
             isLoading={isSubmitting}
-            isDisabled={!validationData}
+            isDisabled={!canSubmit}
           />
         )}
       </ShadowBox>

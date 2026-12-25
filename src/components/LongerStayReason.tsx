@@ -1,0 +1,43 @@
+import { View } from 'react-native';
+import React from 'react';
+import Callout from './Callout';
+import FormField from './FormField';
+
+const OVER_NIGHT_LIMIT = 'ROLLING_WINDOW_LIMIT';
+
+const findOverLimit = (validationData: any) =>
+  [...(validationData?.roomDetails ?? []), ...(validationData?.flatDetails ?? [])].find(
+    (stay: any) => stay.holdReason === OVER_NIGHT_LIMIT
+  );
+
+export const isOverNightLimit = (validationData: any) => !!findOverLimit(validationData);
+
+interface LongerStayReasonProps {
+  validationData: any;
+  value: string;
+  onChange: (reason: string) => void;
+}
+
+const LongerStayReason: React.FC<LongerStayReasonProps> = ({ validationData, value, onChange }) => {
+  const stay = findOverLimit(validationData);
+  if (!stay) return null;
+
+  return (
+    <View className="mt-2 w-full gap-y-4 px-4">
+      <Callout
+        variant="warning"
+        message={`Over ${stay.holdReasonMeta?.limit ?? 9} nights in 30 days. Staff will review this stay.`}
+      />
+      <FormField
+        text="Reason for longer stay"
+        value={value}
+        placeholder="e.g. Seva, study, health"
+        handleChangeText={onChange}
+        autoCapitalize="sentences"
+        maxLength={255}
+      />
+    </View>
+  );
+};
+
+export default LongerStayReason;
