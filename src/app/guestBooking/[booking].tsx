@@ -10,7 +10,7 @@ import { prepareGuestRequestBody } from '@/src/utils/preparingRequestBody';
 import { FontAwesome } from '@expo/vector-icons';
 import { ShadowBox } from '@/src/components/ShadowBox';
 import CustomButton from '@/src/components/CustomButton';
-import { continueLabel, refusedCards, removeRefused } from '@/src/utils/groupStays';
+import { continueLabel, nobodyLeft, refusedCards, removeRefused } from '@/src/utils/groupStays';
 import PageHeader from '@/src/components/PageHeader';
 import GuestRoomBookingDetails from '@/src/components/booking details cards/GuestRoomBookingDetails';
 import GuestAdhyayanBookingDetails from '@/src/components/booking details cards/GuestAdhyayanBookingDetails';
@@ -516,6 +516,8 @@ const GuestAddons = () => {
   }, [router]);
 
   const someoneRefused = refusedCards(guestData).length > 0;
+  const continueWithoutRefused = () =>
+    nobodyLeft(guestData) ? router.back() : setGuestData(removeRefused);
 
   return (
     <SafeAreaView className="h-full bg-white" edges={['right', 'top', 'left']}>
@@ -595,7 +597,7 @@ const GuestAddons = () => {
       <ShadowBox className="w-full border-t border-gray-200 bg-white px-4 py-4">
         <CustomButton
           text={someoneRefused ? continueLabel(guestData) : 'Continue'}
-          handlePress={someoneRefused ? () => setGuestData(removeRefused) : handleSubmit}
+          handlePress={someoneRefused ? continueWithoutRefused : handleSubmit}
           containerStyles="min-h-[52px] mb-8"
           isLoading={isSubmitting}
         />

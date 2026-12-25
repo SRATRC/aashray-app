@@ -16,7 +16,7 @@ import GuestEventBookingDetails from '@/src/components/booking details cards/Gue
 import GuestFlatBookingDetails from '@/src/components/booking details cards/GuestFlatBookingDetails';
 import PageHeader from '@/src/components/PageHeader';
 import CustomButton from '@/src/components/CustomButton';
-import { continueLabel, refusedCards, removeRefused } from '@/src/utils/groupStays';
+import { continueLabel, nobodyLeft, refusedCards, removeRefused } from '@/src/utils/groupStays';
 import handleAPICall from '@/src/utils/HandleApiCall';
 import CustomModal from '@/src/components/CustomModal';
 import useScreenSettled from '@/src/hooks/useScreenSettled';
@@ -157,6 +157,8 @@ const guestBookingReview = () => {
     ) || 0);
 
   const someoneRefused = refusedCards(guestData).length > 0;
+  const continueWithoutRefused = () =>
+    nobodyLeft(guestData) ? router.back() : setGuestData(removeRefused);
 
   return (
     <SafeAreaView className="h-full bg-white" edges={['top', 'right', 'left']}>
@@ -451,7 +453,7 @@ const guestBookingReview = () => {
         {someoneRefused ? (
           <CustomButton
             text={continueLabel(guestData)}
-            handlePress={() => setGuestData(removeRefused)}
+            handlePress={continueWithoutRefused}
             containerStyles="mb-8 min-h-[52px]"
           />
         ) : validationData && validationData.totalCharge - totalCredits > 0 ? (

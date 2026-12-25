@@ -9,6 +9,7 @@ import type { ClosedPeriod } from '../hooks/useClosedDates';
 const MIN_DATE = moment(new Date()).add(1, 'days').format('YYYY-MM-DD');
 
 const WAITING_DOT = '#D97706';
+const ATTENDING_DOT = '#16A34A';
 const CROSSED_OUT = { color: colors.gray_400, textDecorationLine: 'line-through' as const };
 
 const isWaitlist = (period: ClosedPeriod) => period.kind === 'waitlist';
@@ -78,7 +79,7 @@ const CustomCalender: React.FC<CustomCalenderProps> = ({
       type === 'period'
         ? { customTextStyle: CROSSED_OUT }
         : { customStyles: { text: CROSSED_OUT } };
-    const dot = { marked: true, dotColor: isWaitlist(period) ? WAITING_DOT : colors.orange };
+    const dot = { marked: true, dotColor: isWaitlist(period) ? WAITING_DOT : ATTENDING_DOT };
     for (const d = moment(period.from); d.isSameOrBefore(period.to); d.add(1, 'days')) {
       closedDays[d.format('YYYY-MM-DD')] = isClosed(period) ? crossedOut : dot;
     }
@@ -93,7 +94,7 @@ const CustomCalender: React.FC<CustomCalenderProps> = ({
     ...(dotsThisMonth.some(isWaitlist) ? [{ dot: WAITING_DOT, label: 'Waiting list' }] : []),
     ...dotsThisMonth
       .filter((period) => !isWaitlist(period))
-      .map((period) => ({ dot: colors.orange, label: `You are at ${period.name}` })),
+      .map((period) => ({ dot: ATTENDING_DOT, label: `You are at ${period.name}` })),
   ];
   const pick =
     type === 'period'
@@ -173,11 +174,11 @@ const CustomCalender: React.FC<CustomCalenderProps> = ({
         }}
       />
       {legend.length > 0 && (
-        <View className="mt-2 flex-row flex-wrap gap-x-4 gap-y-1 px-4">
+        <View className="mt-2 gap-y-1 px-4">
           {legend.map(({ dot, label }) => (
             <View key={label} className="flex-row items-center gap-x-2">
               <View className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: dot }} />
-              <Text className="font-pregular text-xs text-gray-500">{label}</Text>
+              <Text className="flex-1 font-pregular text-xs text-gray-500">{label}</Text>
             </View>
           ))}
         </View>

@@ -41,7 +41,13 @@ const withoutPeople = (value: any, cards: string[]): any => {
   );
 };
 
+const everyoneRefused = (data: any) =>
+  staysOf(data).every((stay) => stay.status === status.STATUS_NOT_AVAILABLE);
+
 const isStayPrimary = (data: any) => data?.primary === 'room' || data?.primary === 'flat';
+
+// Nobody is left to book, so the dates have to change.
+export const nobodyLeft = (data: any) => isStayPrimary(data) && everyoneRefused(data);
 
 // A stay added to another booking loses only the stay: the person keeps the rest.
 export const removeRefused = (data: any) => {
@@ -49,12 +55,14 @@ export const removeRefused = (data: any) => {
   if (isStayPrimary(data)) return withoutPeople(data, cards);
   return {
     ...data,
-    room: withoutPeople(data.room, cards),
+    room: everyoneRefused(data) ? undefined : withoutPeople(data.room, cards),
     validationData: withoutPeople(data.validationData, cards),
   };
 };
 
 export const continueLabel = (data: any) => {
+  if (nobodyLeft(data)) return 'Change dates';
+  if (!isStayPrimary(data) && everyoneRefused(data)) return 'Continue without a room';
   const cards = refusedCards(data);
   const who = cards.length === 1 ? nameOf(data, cards[0]).split(' ')[0] : `${cards.length} people`;
   return isStayPrimary(data) ? `Continue without ${who}` : `Continue without a room for ${who}`;

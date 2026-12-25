@@ -11,7 +11,7 @@ import { prepareMumukshuRequestBody } from '@/src/utils/preparingRequestBody';
 import { Ionicons } from '@expo/vector-icons';
 import PageHeader from '@/src/components/PageHeader';
 import CustomButton from '@/src/components/CustomButton';
-import { continueLabel, refusedCards, removeRefused } from '@/src/utils/groupStays';
+import { continueLabel, nobodyLeft, refusedCards, removeRefused } from '@/src/utils/groupStays';
 import handleAPICall from '@/src/utils/HandleApiCall';
 import MumukshuAdhyayanBookingDetails from '@/src/components/booking details cards/MumukshuAdhyayanBookingDetails';
 import MumukshuRoomBookingDetails from '@/src/components/booking details cards/MumukshuRoomBookingDetails';
@@ -236,6 +236,8 @@ const mumukshuBookingReview = () => {
       : 0);
 
   const someoneRefused = refusedCards(mumukshuData).length > 0;
+  const continueWithoutRefused = () =>
+    nobodyLeft(mumukshuData) ? router.back() : setMumukshuData(removeRefused);
 
   return (
     <SafeAreaView className="h-full bg-white" edges={['top', 'left', 'right']}>
@@ -532,7 +534,7 @@ const mumukshuBookingReview = () => {
         {someoneRefused ? (
           <CustomButton
             text={continueLabel(mumukshuData)}
-            handlePress={() => setMumukshuData(removeRefused)}
+            handlePress={continueWithoutRefused}
             containerStyles="mb-8 min-h-[52px]"
           />
         ) : validationData && validationData.totalCharge - totalCredits > 0 ? (

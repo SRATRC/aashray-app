@@ -9,7 +9,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { ShadowBox } from '@/src/components/ShadowBox';
 import { prepareMumukshuRequestBody } from '@/src/utils/preparingRequestBody';
 import { useAuthStore, useBookingStore } from '@/src/stores';
-import { continueLabel, refusedCards, removeRefused } from '@/src/utils/groupStays';
+import { continueLabel, nobodyLeft, refusedCards, removeRefused } from '@/src/utils/groupStays';
 import PageHeader from '@/src/components/PageHeader';
 import CustomButton from '@/src/components/CustomButton';
 import MumukshuRoomBookingDetails from '@/src/components/booking details cards/MumukshuRoomBookingDetails';
@@ -680,6 +680,8 @@ const MumukshuAddons = () => {
   }, [router]);
 
   const someoneRefused = refusedCards(mumukshuData).length > 0;
+  const continueWithoutRefused = () =>
+    nobodyLeft(mumukshuData) ? router.back() : setMumukshuData(removeRefused);
 
   return (
     <SafeAreaView className="h-full bg-white" edges={['right', 'top', 'left']}>
@@ -782,7 +784,7 @@ const MumukshuAddons = () => {
       <ShadowBox className="w-full border-t border-gray-200 bg-white px-4 py-4">
         <CustomButton
           text={someoneRefused ? continueLabel(mumukshuData) : 'Continue'}
-          handlePress={someoneRefused ? () => setMumukshuData(removeRefused) : handleSubmit}
+          handlePress={someoneRefused ? continueWithoutRefused : handleSubmit}
           containerStyles="min-h-[52px] mb-8"
           isLoading={isSubmitting}
         />
