@@ -23,7 +23,7 @@ const LongerStayReason: React.FC<LongerStayReasonProps> = ({ validationData, val
   if (!stay) return null;
 
   return (
-    <View className="mt-2 w-full gap-y-4 px-4">
+    <View className="mb-4 mt-2 w-full gap-y-4 px-4">
       <Callout
         variant="warning"
         message={`Over ${stay.holdReasonMeta?.limit ?? 9} nights in 30 days. Staff will review this stay.`}
