@@ -62,7 +62,8 @@ const handleAPICall = async (
   allowToast = true
 ) => {
   const requestId = generateRequestId();
-  const isRead = method.toUpperCase() === 'GET';
+  // Checking a booking and signing in are POSTs that save nothing, so they count as reads.
+  const isRead = method.toUpperCase() === 'GET' || /\/(validate|verifyAndLogin)$/.test(endpoint);
   // Saving can be slow, and giving up early could make the member book twice.
   const timeout = isRead ? 30000 : 120000;
   const startedAt = Date.now();
