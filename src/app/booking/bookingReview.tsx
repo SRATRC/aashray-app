@@ -1,4 +1,5 @@
-import { View, Text, ScrollView, Platform } from 'react-native';
+import { View, Text, Platform } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useState, useCallback } from 'react';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -127,7 +128,9 @@ const bookingReview = () => {
 
   return (
     <SafeAreaView className="h-full bg-white" edges={['top', 'right', 'left']}>
-      <ScrollView
+      <KeyboardAwareScrollView
+        bottomOffset={62}
+        keyboardShouldPersistTaps="handled"
         alwaysBounceVertical={false}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 20 }}>
@@ -358,7 +361,7 @@ const bookingReview = () => {
             </ShadowBox>
           </View>
         )}
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       <ShadowBox className="w-full border-t border-gray-200 bg-white px-4 py-4">
         {validationData && validationData.totalCharge - totalCredits > 0 ? (

@@ -1,4 +1,5 @@
-import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, TouchableOpacity } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useState, useCallback, useRef } from 'react';
 import { BottomSheetModal } from '@gorhom/bottom-sheet';
@@ -244,7 +245,9 @@ const mumukshuBookingReview = () => {
 
   return (
     <SafeAreaView className="h-full bg-white" edges={['top', 'left', 'right']}>
-      <ScrollView
+      <KeyboardAwareScrollView
+        bottomOffset={62}
+        keyboardShouldPersistTaps="handled"
         alwaysBounceVertical={false}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 20 }}>
@@ -536,7 +539,7 @@ const mumukshuBookingReview = () => {
             </ShadowBox>
           </View>
         )}
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       <ShadowBox className="w-full border-t border-gray-200 bg-white px-4 py-4">
         {validationData && validationData.totalCharge - totalCredits > 0 ? (

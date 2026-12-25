@@ -7,9 +7,9 @@ import FormField from './FormField';
 const OVER_NIGHT_LIMIT = 'ROLLING_WINDOW_LIMIT';
 
 const findOverLimit = (validationData: any) =>
-  [...(validationData?.roomDetails ?? []), ...(validationData?.flatDetails ?? [])].find(
-    (stay: any) => stay.holdReason === OVER_NIGHT_LIMIT
-  );
+  [...(validationData?.roomDetails ?? []), ...(validationData?.flatDetails ?? [])]
+    .filter((stay: any) => stay.holdReason === OVER_NIGHT_LIMIT)
+    .sort((a: any, b: any) => b.holdReasonMeta.windowNights - a.holdReasonMeta.windowNights)[0];
 
 export const isOverNightLimit = (validationData: any) => !!findOverLimit(validationData);
 
