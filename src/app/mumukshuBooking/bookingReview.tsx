@@ -11,6 +11,7 @@ import { prepareMumukshuRequestBody } from '@/src/utils/preparingRequestBody';
 import { Ionicons } from '@expo/vector-icons';
 import PageHeader from '@/src/components/PageHeader';
 import CustomButton from '@/src/components/CustomButton';
+import CannotBook, { isAnyoneRefused } from '@/src/components/CannotBook';
 import handleAPICall from '@/src/utils/HandleApiCall';
 import MumukshuAdhyayanBookingDetails from '@/src/components/booking details cards/MumukshuAdhyayanBookingDetails';
 import MumukshuRoomBookingDetails from '@/src/components/booking details cards/MumukshuRoomBookingDetails';
@@ -129,7 +130,7 @@ const mumukshuBookingReview = () => {
         'POST',
         '/mumukshu/validate',
         null,
-        transformedData,
+        { ...transformedData, per_person: true },
         (res: any) => {
           setMumukshuData((prev: any) => ({ ...prev, validationData: res.data }));
           resolve(res.data);
@@ -248,6 +249,8 @@ const mumukshuBookingReview = () => {
         {mumukshuData.travel && <MumukshuTravelBookingDetails containerStyles={'mt-2'} />}
         {mumukshuData.utsav && <MumukshuEventBookingDetails containerStyles={'mt-2'} />}
         {mumukshuData.flat && <MumukshuFlatBookingDetails containerStyles={'mt-2'} />}
+
+        <CannotBook validationData={validationData} people={mumukshuInfo} />
 
         {validationData && validationData.totalCharge > 0 && (
           <View className="mt-4 w-full px-4">
@@ -526,7 +529,13 @@ const mumukshuBookingReview = () => {
       </ScrollView>
 
       <ShadowBox className="w-full border-t border-gray-200 bg-white px-4 py-4">
-        {validationData && validationData.totalCharge - totalCredits > 0 ? (
+        {isAnyoneRefused(validationData) ? (
+          <CustomButton
+            text="Go Back"
+            handlePress={() => router.back()}
+            containerStyles="mb-8 min-h-[52px]"
+          />
+        ) : validationData && validationData.totalCharge - totalCredits > 0 ? (
           <View className="mb-8 flex-row gap-x-4">
             <CustomButton
               text="Pay Now"

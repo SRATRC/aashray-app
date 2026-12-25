@@ -16,6 +16,7 @@ import GuestEventBookingDetails from '@/src/components/booking details cards/Gue
 import GuestFlatBookingDetails from '@/src/components/booking details cards/GuestFlatBookingDetails';
 import PageHeader from '@/src/components/PageHeader';
 import CustomButton from '@/src/components/CustomButton';
+import CannotBook, { isAnyoneRefused } from '@/src/components/CannotBook';
 import handleAPICall from '@/src/utils/HandleApiCall';
 import CustomModal from '@/src/components/CustomModal';
 import useScreenSettled from '@/src/hooks/useScreenSettled';
@@ -72,7 +73,7 @@ const guestBookingReview = () => {
         'POST',
         '/guest/validate',
         null,
-        transformedData,
+        { ...transformedData, per_person: true },
         (res: any) => {
           setGuestData((prev: any) => ({ ...prev, validationData: res.data }));
           resolve(res.data);
@@ -168,6 +169,8 @@ const guestBookingReview = () => {
         {guestData.flat && <GuestFlatBookingDetails containerStyles={'mt-2'} />}
         {guestData.adhyayan && <GuestAdhyayanBookingDetails containerStyles={'mt-2'} />}
         {guestData.food && <GuestFoodBookingDetails containerStyles={'mt-2'} />}
+
+        <CannotBook validationData={validationData} people={guestInfo} />
 
         {validationData && validationData.totalCharge > 0 && (
           <View className="mt-4 w-full px-4">
@@ -445,7 +448,13 @@ const guestBookingReview = () => {
       </ScrollView>
 
       <ShadowBox className="w-full border-t border-gray-200 bg-white px-4 py-4">
-        {validationData && validationData.totalCharge - totalCredits > 0 ? (
+        {isAnyoneRefused(validationData) ? (
+          <CustomButton
+            text="Go Back"
+            handlePress={() => router.back()}
+            containerStyles="mb-8 min-h-[52px]"
+          />
+        ) : validationData && validationData.totalCharge - totalCredits > 0 ? (
           <View className="mb-8 flex-row gap-x-4">
             <CustomButton
               text="Pay Now"

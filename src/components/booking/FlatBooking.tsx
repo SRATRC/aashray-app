@@ -4,6 +4,7 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useRouter } from 'expo-router';
 import { useAuthStore, useBookingStore } from '@/src/stores';
 import { types } from '@/src/constants';
+import { useClosedDates } from '@/src/hooks/useClosedDates';
 import { useTabBarPadding } from '@/src/hooks/useTabBarPadding';
 import CustomCalender from '../CustomCalender';
 import CustomChipGroup from '../CustomChipGroup';
@@ -47,6 +48,10 @@ const FlatBooking = () => {
   const setMumukshuInfo = useBookingStore((state) => state.setMumukshuInfo);
   const router = useRouter();
   const tabBarPadding = useTabBarPadding();
+  // A flat stays available in an Utsav, and any other closed period only puts it on the waiting list.
+  const closedPeriods = useClosedDates()
+    .filter((period) => period.kind !== 'utsav')
+    .map((period) => ({ ...period, kind: 'waitlist' as const }));
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [selectedChip, setSelectedChip] = useState(CHIPS[0]);
@@ -160,6 +165,7 @@ const FlatBooking = () => {
         keyboardShouldPersistTaps="handled">
         <CustomCalender
           type={'period'}
+          closedPeriods={closedPeriods}
           startDay={mumukshuForm.startDay}
           setStartDay={(day: any) => {
             setGuestForm((prev) => ({ ...prev, startDay: day, endDay: '' }));

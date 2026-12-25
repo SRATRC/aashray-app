@@ -6,6 +6,7 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { types, dropdowns, status } from '@/src/constants';
 import { useAuthStore, useBookingStore } from '@/src/stores';
 import { useTabBarPadding } from '@/src/hooks/useTabBarPadding';
+import { useClosedDates } from '@/src/hooks/useClosedDates';
 import SegmentedControl from '@/src/components/SegmentedControl';
 import CustomButton from '@/src/components/CustomButton';
 import CustomCalender from '@/src/components/CustomCalender';
@@ -79,6 +80,7 @@ const RoomBooking = () => {
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
   const tabBarPadding = useTabBarPadding();
+  const closedPeriods = useClosedDates();
   const updateGuestBooking = useBookingStore((state) => state.updateGuestBooking);
   const updateMumukshuBooking = useBookingStore((state) => state.updateMumukshuBooking);
   const setGuestInfo = useBookingStore((state) => state.setGuestInfo);
@@ -348,6 +350,7 @@ const RoomBooking = () => {
             <View>
               <CustomCalender
                 key={resetKey}
+                closedPeriods={closedPeriods}
                 type={'period'}
                 startDay={multiDayForm.startDay}
                 setStartDay={(day: any) => {
@@ -613,6 +616,7 @@ const RoomBooking = () => {
             <View>
               <CustomCalender
                 key={resetKey}
+                closedPeriods={closedPeriods}
                 selectedDay={selectedDay}
                 setSelectedDay={(day: any) => setSelectedDay(day)}
               />
