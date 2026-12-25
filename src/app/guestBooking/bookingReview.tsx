@@ -171,15 +171,14 @@ const guestBookingReview = () => {
         contentContainerStyle={{ paddingBottom: 20 }}>
         <PageHeader title="Review Booking" />
 
+        {guestData.room && <GuestRoomBookingDetails containerStyles={'mt-2'} />}
+        {guestData.flat && <GuestFlatBookingDetails containerStyles={'mt-2'} />}
         <LongerStayReason
           validationData={validationData}
           value={extraStayReason}
           onChange={setExtraStayReason}
         />
-
-        {guestData.room && <GuestRoomBookingDetails containerStyles={'mt-2'} />}
         {guestData.utsav && <GuestEventBookingDetails containerStyles={'mt-2'} />}
-        {guestData.flat && <GuestFlatBookingDetails containerStyles={'mt-2'} />}
         {guestData.adhyayan && <GuestAdhyayanBookingDetails containerStyles={'mt-2'} />}
         {guestData.food && <GuestFoodBookingDetails containerStyles={'mt-2'} />}
 

@@ -250,18 +250,17 @@ const mumukshuBookingReview = () => {
         contentContainerStyle={{ paddingBottom: 20 }}>
         <PageHeader title="Review Booking" />
 
+        {mumukshuData.room && <MumukshuRoomBookingDetails containerStyles={'mt-2'} />}
+        {mumukshuData.flat && <MumukshuFlatBookingDetails containerStyles={'mt-2'} />}
         <LongerStayReason
           validationData={validationData}
           value={extraStayReason}
           onChange={setExtraStayReason}
         />
-
-        {mumukshuData.room && <MumukshuRoomBookingDetails containerStyles={'mt-2'} />}
         {mumukshuData.adhyayan && <MumukshuAdhyayanBookingDetails containerStyles={'mt-2'} />}
         {mumukshuData.food && <MumukshuFoodBookingDetails containerStyles={'mt-2'} />}
         {mumukshuData.travel && <MumukshuTravelBookingDetails containerStyles={'mt-2'} />}
         {mumukshuData.utsav && <MumukshuEventBookingDetails containerStyles={'mt-2'} />}
-        {mumukshuData.flat && <MumukshuFlatBookingDetails containerStyles={'mt-2'} />}
 
         {validationData && validationData.totalCharge > 0 && (
           <View className="mt-4 w-full px-4">
