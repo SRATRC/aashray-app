@@ -250,7 +250,7 @@ const mumukshuBookingReview = () => {
         {mumukshuData.utsav && <MumukshuEventBookingDetails containerStyles={'mt-2'} />}
         {mumukshuData.flat && <MumukshuFlatBookingDetails containerStyles={'mt-2'} />}
 
-        <CannotBook validationData={validationData} people={mumukshuInfo} />
+        <CannotBook validationData={validationData} />
 
         {validationData && validationData.totalCharge > 0 && (
           <View className="mt-4 w-full px-4">

@@ -170,7 +170,7 @@ const guestBookingReview = () => {
         {guestData.adhyayan && <GuestAdhyayanBookingDetails containerStyles={'mt-2'} />}
         {guestData.food && <GuestFoodBookingDetails containerStyles={'mt-2'} />}
 
-        <CannotBook validationData={validationData} people={guestInfo} />
+        <CannotBook validationData={validationData} />
 
         {validationData && validationData.totalCharge > 0 && (
           <View className="mt-4 w-full px-4">

@@ -10,6 +10,7 @@ import { prepareGuestRequestBody } from '@/src/utils/preparingRequestBody';
 import { FontAwesome } from '@expo/vector-icons';
 import { ShadowBox } from '@/src/components/ShadowBox';
 import CustomButton from '@/src/components/CustomButton';
+import CannotBook, { isAnyoneRefused } from '@/src/components/CannotBook';
 import PageHeader from '@/src/components/PageHeader';
 import GuestRoomBookingDetails from '@/src/components/booking details cards/GuestRoomBookingDetails';
 import GuestAdhyayanBookingDetails from '@/src/components/booking details cards/GuestAdhyayanBookingDetails';
@@ -226,7 +227,7 @@ const GuestAddons = () => {
         'POST',
         '/guest/validate',
         null,
-        transformedData,
+        { ...transformedData, per_person: true },
         (res: any) => {
           setGuestData((prev: any) => ({ ...prev, validationData: res.data }));
           resolve(res.data);
@@ -531,6 +532,8 @@ const GuestAddons = () => {
           <GuestAdhyayanBookingDetails containerStyles="mt-2" />
         )}
 
+        <CannotBook validationData={validationData} />
+
         {booking === types.EVENT_DETAILS_TYPE ? (
           <Callout
             variant="warning"
@@ -589,8 +592,8 @@ const GuestAddons = () => {
 
       <ShadowBox className="w-full border-t border-gray-200 bg-white px-4 py-4">
         <CustomButton
-          text="Continue"
-          handlePress={handleSubmit}
+          text={isAnyoneRefused(validationData) ? 'Go Back' : 'Continue'}
+          handlePress={isAnyoneRefused(validationData) ? () => router.back() : handleSubmit}
           containerStyles="min-h-[52px] mb-8"
           isLoading={isSubmitting}
         />
