@@ -51,12 +51,14 @@ const CustomCalender: React.FC<CustomCalenderProps> = ({
   const [disableLeftArrow, setDisableLeftArrow] = useState(false);
   const [visibleMonth, setVisibleMonth] = useState(moment(minDate || MIN_DATE).format('YYYY-MM'));
 
-  // Closed days are only coloured, not disabled: a stay may still end on the first one.
+  // Closed days are only coloured, not disabled: some stays may still end on the first one.
   const closedDays: any = {};
   for (const period of closedPeriods) {
     const { background, text } = describePeriod(period);
     for (const d = moment(period.from); d.isSameOrBefore(period.to); d.add(1, 'days')) {
       const day = d.format('YYYY-MM-DD');
+      // Where periods overlap, the server refuses the stay, so a waiting list never hides a closure.
+      if (period.kind === 'waitlist' && closedDays[day]) continue;
       closedDays[day] =
         type === 'period'
           ? {

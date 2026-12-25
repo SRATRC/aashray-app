@@ -21,9 +21,10 @@ const CannotBook: React.FC<{ validationData: any }> = ({ validationData }) => {
   return (
     <View className="mt-2 w-full gap-y-2 px-4">
       {refused.map((stay: any) => {
-        const person = [...mumukshuInfo, ...guestInfo].find((p: any) => p.cardno === stay.mumukshu);
-        const name = person?.name || person?.issuedto || stay.mumukshu;
-        return <Callout key={stay.mumukshu} variant="error" message={`${name}: ${stay.reason}`} />;
+        const cardno = stay.mumukshu ?? stay.guest;
+        const person = [...mumukshuInfo, ...guestInfo].find((p: any) => p.cardno === cardno);
+        const name = person?.name || person?.issuedto || cardno;
+        return <Callout key={cardno} variant="error" message={`${name}: ${stay.reason}`} />;
       })}
     </View>
   );
