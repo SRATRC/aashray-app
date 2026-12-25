@@ -546,52 +546,50 @@ const GuestAddons = () => {
           <View className="mt-4" />
         )}
 
-        {!someoneRefused && (
-          <View className="w-full px-4">
-            <Text className="mb-2 font-psemibold text-xl text-secondary">Add Ons</Text>
+        <View className={`w-full px-4 ${someoneRefused ? 'hidden' : ''}`}>
+          <Text className="mb-2 font-psemibold text-xl text-secondary">Add Ons</Text>
 
-            {/* GUEST ROOM BOOKING COMPONENT */}
-            {![types.ROOM_DETAILS_TYPE, types.FLAT_DETAILS_TYPE].includes(booking) && (
-              <GuestRoomAddon
-                roomForm={roomForm}
-                setRoomForm={setRoomForm}
-                addRoomForm={addRoomForm}
-                reomveRoomForm={removeRoomForm}
-                updateRoomForm={updateRoomForm}
-                INITIAL_ROOM_FORM={createInitialRoomForm()}
-                guest_dropdown={guest_dropdown}
-                isDatePickerVisible={isDatePickerVisible}
-                setDatePickerVisibility={toggleDatePicker}
-                onToggle={(isOpen) => toggleAddon('room', isOpen)}
-              />
-            )}
-
-            {/* GUEST FOOD BOOKING COMPONENT */}
-            <GuestFoodAddon
-              foodForm={foodForm}
-              setFoodForm={setFoodForm}
-              addFoodForm={addFoodForm}
-              resetFoodForm={resetFoodForm}
-              reomveFoodForm={removeFoodForm}
-              updateFoodForm={updateFoodForm}
+          {/* GUEST ROOM BOOKING COMPONENT */}
+          {![types.ROOM_DETAILS_TYPE, types.FLAT_DETAILS_TYPE].includes(booking) && (
+            <GuestRoomAddon
+              roomForm={roomForm}
+              setRoomForm={setRoomForm}
+              addRoomForm={addRoomForm}
+              reomveRoomForm={removeRoomForm}
+              updateRoomForm={updateRoomForm}
+              INITIAL_ROOM_FORM={createInitialRoomForm()}
               guest_dropdown={guest_dropdown}
               isDatePickerVisible={isDatePickerVisible}
               setDatePickerVisibility={toggleDatePicker}
-              onToggle={(isOpen) => toggleAddon('food', isOpen)}
+              onToggle={(isOpen) => toggleAddon('room', isOpen)}
             />
+          )}
 
-            {/* GUEST ADHYAYAN BOOKING COMPONENT */}
-            {![types.ADHYAYAN_DETAILS_TYPE, types.EVENT_DETAILS_TYPE].includes(booking) && (
-              <GuestAdhyayanAddon
-                adhyayanForm={adhyayanForm}
-                setAdhyayanForm={setAdhyayanForm}
-                updateAdhyayanForm={updateAdhyayanForm}
-                INITIAL_ADHYAYAN_FORM={createInitialAdhyayanForm()}
-                guest_dropdown={guest_dropdown}
-              />
-            )}
-          </View>
-        )}
+          {/* GUEST FOOD BOOKING COMPONENT */}
+          <GuestFoodAddon
+            foodForm={foodForm}
+            setFoodForm={setFoodForm}
+            addFoodForm={addFoodForm}
+            resetFoodForm={resetFoodForm}
+            reomveFoodForm={removeFoodForm}
+            updateFoodForm={updateFoodForm}
+            guest_dropdown={guest_dropdown}
+            isDatePickerVisible={isDatePickerVisible}
+            setDatePickerVisibility={toggleDatePicker}
+            onToggle={(isOpen) => toggleAddon('food', isOpen)}
+          />
+
+          {/* GUEST ADHYAYAN BOOKING COMPONENT */}
+          {![types.ADHYAYAN_DETAILS_TYPE, types.EVENT_DETAILS_TYPE].includes(booking) && (
+            <GuestAdhyayanAddon
+              adhyayanForm={adhyayanForm}
+              setAdhyayanForm={setAdhyayanForm}
+              updateAdhyayanForm={updateAdhyayanForm}
+              INITIAL_ADHYAYAN_FORM={createInitialAdhyayanForm()}
+              guest_dropdown={guest_dropdown}
+            />
+          )}
+        </View>
       </KeyboardAwareScrollView>
 
       <ShadowBox className="w-full border-t border-gray-200 bg-white px-4 py-4">
