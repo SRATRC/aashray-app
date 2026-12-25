@@ -48,10 +48,14 @@ const FlatBooking = () => {
   const setMumukshuInfo = useBookingStore((state) => state.setMumukshuInfo);
   const router = useRouter();
   const tabBarPadding = useTabBarPadding();
-  // A flat stays available in an Utsav, and any other closed period only puts it on the waiting list.
+  // A flat stays available in an Utsav, and from the last day of any other closed period.
   const closedPeriods = useClosedDates()
     .filter((period) => period.kind !== 'utsav')
-    .map((period) => ({ ...period, kind: 'waitlist' as const }));
+    .map(({ from, to, kind }) => ({
+      from,
+      to: from === to ? to : moment(to).subtract(1, 'day').format('YYYY-MM-DD'),
+      kind,
+    }));
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [selectedChip, setSelectedChip] = useState(CHIPS[0]);
