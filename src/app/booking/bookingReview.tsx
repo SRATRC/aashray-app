@@ -437,7 +437,14 @@ const bookingReview = () => {
                 setIsSubmitting(false);
               };
 
-              await handleAPICall('POST', '/mumukshu/booking', null, bookingPayload, onSuccess, onFinally);
+              await handleAPICall(
+                'POST',
+                '/mumukshu/booking',
+                null,
+                bookingPayload,
+                onSuccess,
+                onFinally
+              );
             }}
             containerStyles="mb-8 min-h-[52px]"
             isLoading={isSubmitting}
