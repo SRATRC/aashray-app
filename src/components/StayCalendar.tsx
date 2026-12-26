@@ -28,6 +28,17 @@ function affectedPeriod(periods: ClosedPeriod[], start: string, end?: string) {
   return hits.find((p) => p.kind === 'closed') ?? hits.find((p) => p.kind === 'utsav') ?? hits[0];
 }
 
+// The last day of a manual block can start a room stay only if the other
+// edge touches an Utsav. FlatBooking has already excluded the last day.
+function boundaryCheckout(periods: ClosedPeriod[], day: string, hit?: ClosedPeriod) {
+  if (!hit || hit.kind !== 'closed' || hit.checkoutOnFirstDay || hit.to !== day || hit.from === day)
+    return;
+  const next = periods.find((p) => p.kind === 'utsav' && p.from > day);
+  if (!next) return;
+  const conflict = affectedPeriod(periods, day, next.from);
+  if (!conflict || conflict.kind === 'waitlist') return next.from;
+}
+
 const messageFor = (period: ClosedPeriod) => {
   if (period.kind === 'waitlist') return `Waitlist only · ${dates(period)}`;
   if (period.attending)
@@ -36,11 +47,12 @@ const messageFor = (period: ClosedPeriod) => {
 };
 
 const Selection = createContext<{
+  range: boolean;
   start?: string;
   end?: string;
   minDate: string;
   periods: ClosedPeriod[];
-}>({ minDate: '', periods: [] });
+}>({ range: false, minDate: '', periods: [] });
 
 function StayDay({
   date,
@@ -53,7 +65,7 @@ function StayDay({
   testID?: string;
   state?: string;
 }) {
-  const { start, end, minDate, periods } = useContext(Selection);
+  const { range, start, end, minDate, periods } = useContext(Selection);
   if (!date) return null;
   const day = date.dateString;
   const past = day < minDate;
@@ -67,8 +79,10 @@ function StayDay({
   const inRange = !!(start && end && start < end && day >= start && day <= end);
   const muted = past || unavailable;
   const label = moment(day).format('dddd D MMMM YYYY');
-  const info =
-    checkout && period?.checkoutOnFirstDay && day === period.from
+  const onlyCheckout = range && !checkout && boundaryCheckout(periods, day, period);
+  const info = onlyCheckout
+    ? `Check out on ${moment(onlyCheckout).format('D MMMM')}`
+    : checkout && period?.checkoutOnFirstDay && day === period.from
       ? 'Checkout only'
       : period
         ? messageFor(period)
@@ -128,6 +142,7 @@ export default function StayCalendar({
   const [month, setMonth] = useState(initial.slice(0, 7));
   const [rejected, setRejected] = useState<ClosedPeriod>();
   const notice = rejected ?? (start && affectedPeriod(periods, start, end));
+  const requiredCheckout = range && start && !end && boundaryCheckout(periods, start, notice);
   const oneNightBeforeUtsav =
     range &&
     start &&
@@ -143,7 +158,8 @@ export default function StayCalendar({
   function pick({ dateString: day }: DateData) {
     const checkout = range && start && !end && day >= start;
     const hit = affectedPeriod(periods, checkout ? start : day, checkout ? day : undefined);
-    if (hit && hit.kind !== 'waitlist') {
+    const specialStart = range && !checkout && boundaryCheckout(periods, day, hit);
+    if (hit && hit.kind !== 'waitlist' && !specialStart) {
       setRejected(hit);
       if (range) setStartDay('');
       else setSelectedDay(undefined);
@@ -156,7 +172,7 @@ export default function StayCalendar({
   }
 
   return (
-    <Selection.Provider value={{ start, end, minDate, periods }}>
+    <Selection.Provider value={{ range, start, end, minDate, periods }}>
       <Calendar
         initialDate={initial}
         minDate={minDate}
@@ -186,7 +202,7 @@ export default function StayCalendar({
       {(notice || oneNightBeforeUtsav) && (
         <View className="mt-2 flex-row items-center gap-x-2 px-2">
           <Ionicons
-            name={rejected ? 'information-circle-outline' : 'time-outline'}
+            name={rejected || requiredCheckout ? 'information-circle-outline' : 'time-outline'}
             size={20}
             color={colors.gray_700}
           />
@@ -194,7 +210,11 @@ export default function StayCalendar({
             accessibilityRole="alert"
             accessibilityLiveRegion="polite"
             className="flex-1 font-pmedium text-sm text-gray-700">
-            {notice ? messageFor(notice) : 'Waitlist only for one night before an Utsav.'}
+            {requiredCheckout
+              ? `Check out on ${moment(requiredCheckout).format('D MMM')} for this stay.`
+              : notice
+                ? messageFor(notice)
+                : 'Waitlist only for one night before an Utsav.'}
             {rejected && !notice.attending
               ? range
                 ? '. Pick new dates.'
