@@ -33,7 +33,8 @@ export default function PeopleStatus({
         return (
           <View key={card} className="flex-row items-center gap-x-3 py-2">
             <View
-              className={`h-9 w-9 items-center justify-center rounded-full ${available ? 'bg-emerald-50' : waiting ? 'bg-amber-50' : 'bg-slate-100'}`}>
+              style={{ borderRadius: 18 }}
+              className={`h-9 w-9 items-center justify-center ${available ? 'bg-emerald-50' : waiting ? 'bg-amber-50' : 'bg-slate-100'}`}>
               <Ionicons
                 name={
                   available ? 'checkmark' : waiting ? 'time-outline' : 'information-circle-outline'

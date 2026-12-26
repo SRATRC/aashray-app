@@ -9,6 +9,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { ShadowBox } from '@/src/components/ShadowBox';
 import { prepareMumukshuRequestBody } from '@/src/utils/preparingRequestBody';
 import { useAuthStore, useBookingStore } from '@/src/stores';
+import { alignAddon, isStayPrimary } from '@/src/utils/groupStays';
 import { useStayEdits } from '@/src/components/StayEdits';
 import PageHeader from '@/src/components/PageHeader';
 import CustomButton from '@/src/components/CustomButton';
@@ -274,6 +275,14 @@ const MumukshuAddons = () => {
 
   const edits = useStayEdits(mumukshuData, setMumukshuData);
 
+  useEffect(() => {
+    if (!isStayPrimary(mumukshuData)) return;
+    const align = (form: any) => alignAddon(form, mumukshus);
+    setFoodForm(align);
+    setAdhyayanForm(align);
+    setTravelForm(align);
+  }, [mumukshuData.room, mumukshuData.flat]);
+
   const fetchValidation = useCallback(async () => {
     return new Promise((resolve, reject) => {
       handleAPICall(
@@ -313,10 +322,15 @@ const MumukshuAddons = () => {
     }, [validationData, edits.validate, setMumukshuData])
   );
 
+  const [roomPickerKey, setRoomPickerKey] = useState(0);
   // Keep the main booking when returning from review.
   useFocusEffect(
     useCallback(() => {
       if (user.cardno) {
+        if (!useBookingStore.getState().mumukshuData.room) {
+          setRoomPickerKey((key) => key + 1);
+          setAddonOpen((prev) => ({ ...prev, room: false }));
+        }
         // Clean up addon data when coming back from mumukshu booking confirmation
         // Only keep the main booking data based on the booking type
         setMumukshuData((prev: any) => {
@@ -729,6 +743,7 @@ const MumukshuAddons = () => {
           {/* MUMUKSHU ROOM BOOKING COMPONENT */}
           {![types.ROOM_DETAILS_TYPE, types.FLAT_DETAILS_TYPE].includes(booking as string) && (
             <MumukshuRoomAddon
+              key={roomPickerKey}
               roomForm={roomForm}
               setRoomForm={setRoomForm}
               addRoomForm={addRoomForm}

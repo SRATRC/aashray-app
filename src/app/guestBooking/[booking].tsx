@@ -10,6 +10,7 @@ import { prepareGuestRequestBody } from '@/src/utils/preparingRequestBody';
 import { FontAwesome } from '@expo/vector-icons';
 import { ShadowBox } from '@/src/components/ShadowBox';
 import CustomButton from '@/src/components/CustomButton';
+import { alignAddon, isStayPrimary } from '@/src/utils/groupStays';
 import { useStayEdits } from '@/src/components/StayEdits';
 import PageHeader from '@/src/components/PageHeader';
 import GuestRoomBookingDetails from '@/src/components/booking details cards/GuestRoomBookingDetails';
@@ -223,6 +224,13 @@ const GuestAddons = () => {
   // Validation API call
   const edits = useStayEdits(guestData, setGuestData);
 
+  useEffect(() => {
+    if (!isStayPrimary(guestData)) return;
+    const align = (form: any) => alignAddon(form, guests);
+    setFoodForm(align);
+    setAdhyayanForm(align);
+  }, [guestData.room, guestData.flat]);
+
   const fetchValidation = useCallback(async () => {
     return new Promise((resolve, reject) => {
       handleAPICall(
@@ -260,10 +268,15 @@ const GuestAddons = () => {
     }, [validationData, edits.validate, setGuestData])
   );
 
+  const [roomPickerKey, setRoomPickerKey] = useState(0);
   // Keep the main booking when returning from review.
   useFocusEffect(
     useCallback(() => {
       if (user.cardno) {
+        if (!useBookingStore.getState().guestData.room) {
+          setRoomPickerKey((key) => key + 1);
+          setAddonOpen((prev) => ({ ...prev, room: false }));
+        }
         // Clean up addon data when coming back from guest booking confirmation
         // Only keep the main booking data based on the booking type
         setGuestData((prev: any) => {
@@ -562,6 +575,7 @@ const GuestAddons = () => {
           {/* GUEST ROOM BOOKING COMPONENT */}
           {![types.ROOM_DETAILS_TYPE, types.FLAT_DETAILS_TYPE].includes(booking) && (
             <GuestRoomAddon
+              key={roomPickerKey}
               roomForm={roomForm}
               setRoomForm={setRoomForm}
               addRoomForm={addRoomForm}

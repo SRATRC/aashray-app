@@ -62,14 +62,18 @@ export const isStayPrimary = (data: any) => data?.primary === 'room' || data?.pr
 // Nobody is left to book, so the dates have to change.
 export const nobodyLeft = (data: any) => isStayPrimary(data) && everyoneRefused(data);
 
-// Back from "Change dates": true once, so the form keeps the people already typed in.
+// Keep only the people still listed when the member asks to change dates.
 export const keepPeople = () => {
   const { guestData, mumukshuData, setGuestData, setMumukshuData } = useBookingStore.getState();
   const data = [guestData, mumukshuData].find(nobodyLeft);
   if (!data) return;
   setGuestData(({ validationData, ...rest }: any) => rest);
   setMumukshuData(({ validationData, ...rest }: any) => rest);
-  return refusedCards(data);
+  const cards = refusedCards(data);
+  return (people: any[]) => {
+    const remaining = people.filter((person) => cards.includes(person.cardno));
+    return remaining.length ? remaining : people;
+  };
 };
 
 // A stay added to another booking loses only the stay: the person keeps the rest.
@@ -92,6 +96,26 @@ export const removePeople = (data: any, cards: string[]) => {
     validationData: { ...validationData, roomDetails },
   };
 };
+
+// The add-on pickers keep both people and positions in the primary stay list.
+// Removing a person can shift every later position.
+export function alignAddon(form: any, people: any[]) {
+  const guest = !!(form.guestGroup || form.guests);
+  const groups = guest ? 'guestGroup' : 'mumukshuGroup';
+  const members = guest ? 'guests' : 'mumukshus';
+  const ticks = guest ? 'guestIndices' : 'mumukshuIndices';
+  const align = (group: any) => {
+    const selected = group[members].filter((person: any) =>
+      people.some((p) => cardOf(p) === cardOf(person))
+    );
+    const indices = selected.map((person: any) => {
+      const index = people.findIndex((p) => cardOf(p) === cardOf(person));
+      return guest ? index : String(index);
+    });
+    return { ...group, [members]: selected, [ticks]: indices };
+  };
+  return form[groups] ? { ...form, [groups]: form[groups].map(align) } : align(form);
+}
 
 export const stayLabel = ({ status: state, reason, holdReason }: any) => {
   if (state === status.STATUS_AVAILABLE) return 'Available';

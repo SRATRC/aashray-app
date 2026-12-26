@@ -17,13 +17,7 @@ const dates = ({ from, to }: ClosedPeriod) => {
 // A room can also touch a manual block when the stay borders an Utsav.
 function affectedPeriod(periods: ClosedPeriod[], start: string, end?: string) {
   const overnight = end && start < end;
-  const boundary =
-    overnight &&
-    periods.some(
-      (p) =>
-        p.kind === 'utsav' &&
-        (p.from === end || moment(p.to).subtract(1, 'day').isSame(start, 'day'))
-    );
+  const boundary = overnight && periods.some((p) => p.kind === 'utsav' && p.from === end);
   const hits = periods.filter((p) => {
     if (start > p.to || (end || start) < p.from) return false;
     if (!overnight) return true;
@@ -36,7 +30,8 @@ function affectedPeriod(periods: ClosedPeriod[], start: string, end?: string) {
 
 const messageFor = (period: ClosedPeriod) => {
   if (period.kind === 'waitlist') return `Waitlist only · ${dates(period)}`;
-  if (period.attending) return `You are attending ${period.name} · ${dates(period)}`;
+  if (period.attending)
+    return `You are attending ${period.name}. Rooms are closed ${dates(period)}`;
   return `Closed${period.name ? ' for ' + period.name : ''} · ${dates(period)}`;
 };
 
@@ -70,7 +65,7 @@ function StayDay({
     !(checkout && day === period.from && period.checkoutOnFirstDay);
   const endpoint = day === start || day === end;
   const inRange = !!(start && end && start < end && day >= start && day <= end);
-  const muted = past || unavailable || state === 'disabled';
+  const muted = past || unavailable;
   const label = moment(day).format('dddd D MMMM YYYY');
   const info =
     checkout && period?.checkoutOnFirstDay && day === period.from
@@ -94,10 +89,11 @@ function StayDay({
         />
       )}
       <View
-        className={`h-10 w-10 items-center justify-center rounded-full ${endpoint ? 'bg-secondary' : ''}`}>
+        style={{ borderRadius: 20 }}
+        className={`h-10 w-10 items-center justify-center ${endpoint ? 'bg-secondary' : ''}`}>
         <Text
           maxFontSizeMultiplier={1.35}
-          className={`text-base ${endpoint ? 'font-psemibold text-gray-900' : muted && !inRange ? 'font-pregular text-gray-400' : 'font-pmedium text-gray-800'}`}>
+          className={`text-base ${endpoint ? 'font-psemibold text-gray-900' : state === 'disabled' && !inRange ? 'font-pregular text-gray-300' : muted && !inRange ? 'font-pregular text-gray-400' : 'font-pmedium text-gray-800'}`}>
           {date.day}
         </Text>
       </View>
@@ -123,6 +119,12 @@ export default function StayCalendar({
   const [month, setMonth] = useState(initial.slice(0, 7));
   const [rejected, setRejected] = useState<ClosedPeriod>();
   const notice = rejected ?? (start && affectedPeriod(periods, start, end));
+  const oneNightBeforeUtsav =
+    range &&
+    start &&
+    end &&
+    moment(end).diff(start, 'days') === 1 &&
+    periods.some((p) => p.kind === 'utsav' && p.from === end);
 
   function pick({ dateString: day }: DateData) {
     const checkout = range && start && !end && day >= start;
@@ -168,7 +170,7 @@ export default function StayCalendar({
           weekVerticalMargin: 0,
         }}
       />
-      {notice && (
+      {(notice || oneNightBeforeUtsav) && (
         <View className="mt-2 flex-row items-center gap-x-2 px-2">
           <Ionicons
             name={rejected ? 'information-circle-outline' : 'time-outline'}
@@ -179,8 +181,12 @@ export default function StayCalendar({
             accessibilityRole="alert"
             accessibilityLiveRegion="polite"
             className="flex-1 font-pmedium text-sm text-gray-700">
-            {messageFor(notice)}
-            {rejected ? (range ? '. Pick new dates.' : '. Pick another day.') : ''}
+            {notice ? messageFor(notice) : 'Waitlist only for one night before an Utsav.'}
+            {rejected && !notice.attending
+              ? range
+                ? '. Pick new dates.'
+                : '. Pick another day.'
+              : ''}
           </Text>
         </View>
       )}

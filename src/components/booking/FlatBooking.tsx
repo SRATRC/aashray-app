@@ -108,15 +108,15 @@ const FlatBooking = () => {
   const [guestForm, setGuestForm] = useState(INITIAL_GUEST_FORM);
   useFocusEffect(
     useCallback(() => {
-      const cards = keepPeople();
-      if (cards) {
+      const remaining = keepPeople();
+      if (remaining) {
         setGuestForm((prev) => ({
           ...prev,
-          guests: prev.guests.filter((person: any) => cards.includes(person.cardno)),
+          guests: remaining(prev.guests),
         }));
         setMumukshuForm((prev) => ({
           ...prev,
-          mumukshus: prev.mumukshus.filter((person) => cards.includes(person.cardno)),
+          mumukshus: remaining(prev.mumukshus),
         }));
         return;
       }

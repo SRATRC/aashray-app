@@ -74,6 +74,7 @@ export function useStayEdits(data: any, setData: (data: any) => void) {
           {undo}
           <CustomButton
             text="Choose people"
+            textStyles="shrink text-center !text-gray-900"
             handlePress={() => router.dismissTo('/book-now')}
             containerStyles="min-h-[52px]"
           />

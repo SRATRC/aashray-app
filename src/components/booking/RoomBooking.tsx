@@ -101,15 +101,15 @@ const RoomBooking = () => {
 
   useFocusEffect(
     useCallback(() => {
-      const cards = keepPeople();
-      if (cards) {
+      const remaining = keepPeople();
+      if (remaining) {
         setGuestForm((prev) => ({
           ...prev,
-          guests: prev.guests.filter((person: any) => cards.includes(person.cardno)),
+          guests: remaining(prev.guests),
         }));
         setMumukshuForm((prev) => ({
           ...prev,
-          mumukshus: prev.mumukshus.filter((person) => cards.includes(person.cardno)),
+          mumukshus: remaining(prev.mumukshus),
         }));
         return;
       }
@@ -813,11 +813,12 @@ const RoomBooking = () => {
                 containerStyles="mt-10 min-h-[62px]"
                 isLoading={isSubmitting}
                 isDisabled={
-                  selectedChip === CHIPS[1]
+                  !selectedDay ||
+                  (selectedChip === CHIPS[1]
                     ? !isSingleDayGuestFormValid()
                     : selectedChip === CHIPS[2]
                       ? !isSingleDayMumukshuFormValid()
-                      : false
+                      : false)
                 }
               />
             </View>
