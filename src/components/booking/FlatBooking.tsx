@@ -304,7 +304,10 @@ const FlatBooking = () => {
                   // Keep the new card numbers, so "Change dates" does not create the guests again.
                   setGuestForm((prev) => ({
                     ...prev,
-                    guests: prev.guests.map((guest, i) => ({ ...guest, cardno: updatedGuests[i] })),
+                    guests: prev.guests.map((guest: any, i) => ({
+                      ...guest,
+                      cardno: guest.cardno || updatedGuests[i],
+                    })),
                   }));
 
                   await updateGuestBooking('flat', transformedData);
