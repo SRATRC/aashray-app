@@ -10,7 +10,7 @@ import { prepareGuestRequestBody } from '@/src/utils/preparingRequestBody';
 import { FontAwesome } from '@expo/vector-icons';
 import { ShadowBox } from '@/src/components/ShadowBox';
 import CustomButton from '@/src/components/CustomButton';
-import { continueLabel, nobodyLeft, refusedCards, removeRefused } from '@/src/utils/groupStays';
+import { useStayEdits } from '@/src/components/StayEdits';
 import PageHeader from '@/src/components/PageHeader';
 import GuestRoomBookingDetails from '@/src/components/booking details cards/GuestRoomBookingDetails';
 import GuestAdhyayanBookingDetails from '@/src/components/booking details cards/GuestAdhyayanBookingDetails';
@@ -221,6 +221,8 @@ const GuestAddons = () => {
   }, [user, guestData]);
 
   // Validation API call
+  const edits = useStayEdits(guestData, setGuestData);
+
   const fetchValidation = useCallback(async () => {
     return new Promise((resolve, reject) => {
       handleAPICall(
@@ -229,7 +231,6 @@ const GuestAddons = () => {
         null,
         { ...transformedData, per_person: true },
         (res: any) => {
-          setGuestData((prev: any) => ({ ...prev, validationData: res.data }));
           resolve(res.data);
         },
         () => {},
@@ -243,15 +244,23 @@ const GuestAddons = () => {
     isError: isValidationDataError,
     error: validationDataError,
     data: validationData,
-    refetch: refetchValidation,
   } = useQuery({
-    queryKey: ['guestValidations', user.cardno, JSON.stringify(guestData)],
+    queryKey: ['guestValidations', user.cardno, transformedData],
     queryFn: fetchValidation,
     retry: false,
-    enabled: !!user.cardno && Object.keys(guestData).length > 0,
+    enabled: edits.validate && !!user.cardno && Object.keys(guestData).length > 0,
   });
 
-  // Force refetch validation when screen comes into focus and clean up addons
+  // Only the visible screen owns the current preview.
+  useFocusEffect(
+    useCallback(() => {
+      if (validationData && edits.validate) {
+        setGuestData((prev: any) => ({ ...prev, validationData }));
+      }
+    }, [validationData, edits.validate, setGuestData])
+  );
+
+  // Keep the main booking when returning from review.
   useFocusEffect(
     useCallback(() => {
       if (user.cardno) {
@@ -282,10 +291,8 @@ const GuestAddons = () => {
 
           return cleanedData;
         });
-
-        refetchValidation();
       }
-    }, [user.cardno, refetchValidation, booking, setGuestData])
+    }, [user.cardno, booking, setGuestData])
   );
 
   // Room form handling functions
@@ -515,9 +522,8 @@ const GuestAddons = () => {
     router.back();
   }, [router]);
 
-  const someoneRefused = refusedCards(guestData).length > 0;
-  const continueWithoutRefused = () =>
-    nobodyLeft(guestData) ? router.back() : setGuestData(removeRefused);
+  const { someoneRefused, continueWithoutRefused } = edits;
+  if (edits.emptyScreen) return edits.emptyScreen;
 
   return (
     <SafeAreaView className="h-full bg-white" edges={['right', 'top', 'left']}>
@@ -530,8 +536,12 @@ const GuestAddons = () => {
         {booking === types.EVENT_DETAILS_TYPE && (
           <GuestEventBookingDetails containerStyles="mt-2" />
         )}
-        {booking === types.FLAT_DETAILS_TYPE && <GuestFlatBookingDetails containerStyles="mt-2" />}
-        {booking === types.ROOM_DETAILS_TYPE && <GuestRoomBookingDetails containerStyles="mt-2" />}
+        {booking === types.FLAT_DETAILS_TYPE && (
+          <GuestFlatBookingDetails onRemove={edits.onRemove} containerStyles="mt-2" />
+        )}
+        {booking === types.ROOM_DETAILS_TYPE && (
+          <GuestRoomBookingDetails onRemove={edits.onRemove} containerStyles="mt-2" />
+        )}
         {booking === types.ADHYAYAN_DETAILS_TYPE && (
           <GuestAdhyayanBookingDetails containerStyles="mt-2" />
         )}
@@ -593,8 +603,11 @@ const GuestAddons = () => {
       </KeyboardAwareScrollView>
 
       <ShadowBox className="w-full border-t border-gray-200 bg-white px-4 py-4">
+        {edits.undo}
         <CustomButton
-          text={someoneRefused ? continueLabel(guestData) : 'Continue'}
+          text={someoneRefused ? edits.label : 'Continue'}
+          textStyles="shrink text-center !text-gray-900"
+          isDisabled={isValidationDataLoading}
           handlePress={someoneRefused ? continueWithoutRefused : handleSubmit}
           containerStyles="min-h-[52px] mb-8"
           isLoading={isSubmitting}

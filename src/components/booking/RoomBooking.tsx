@@ -101,7 +101,18 @@ const RoomBooking = () => {
 
   useFocusEffect(
     useCallback(() => {
-      if (keepPeople()) return;
+      const cards = keepPeople();
+      if (cards) {
+        setGuestForm((prev) => ({
+          ...prev,
+          guests: prev.guests.filter((person: any) => cards.includes(person.cardno)),
+        }));
+        setMumukshuForm((prev) => ({
+          ...prev,
+          mumukshus: prev.mumukshus.filter((person) => cards.includes(person.cardno)),
+        }));
+        return;
+      }
 
       setGuestForm(INITIAL_GUEST_FORM);
       setMumukshuForm(INITIAL_MUMUKSHU_FORM);

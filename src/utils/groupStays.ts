@@ -54,10 +54,10 @@ const withoutPeople = (value: any, cards: string[]): any => {
   return result;
 };
 
-const everyoneRefused = (data: any) =>
+export const everyoneRefused = (data: any) =>
   staysOf(data).length > 0 && refusedCards(data).length === staysOf(data).length;
 
-const isStayPrimary = (data: any) => data?.primary === 'room' || data?.primary === 'flat';
+export const isStayPrimary = (data: any) => data?.primary === 'room' || data?.primary === 'flat';
 
 // Nobody is left to book, so the dates have to change.
 export const nobodyLeft = (data: any) => isStayPrimary(data) && everyoneRefused(data);
@@ -65,23 +65,45 @@ export const nobodyLeft = (data: any) => isStayPrimary(data) && everyoneRefused(
 // Back from "Change dates": true once, so the form keeps the people already typed in.
 export const keepPeople = () => {
   const { guestData, mumukshuData, setGuestData, setMumukshuData } = useBookingStore.getState();
-  if (!nobodyLeft(guestData) && !nobodyLeft(mumukshuData)) return false;
+  const data = [guestData, mumukshuData].find(nobodyLeft);
+  if (!data) return;
   setGuestData(({ validationData, ...rest }: any) => rest);
   setMumukshuData(({ validationData, ...rest }: any) => rest);
-  return true;
+  return refusedCards(data);
 };
 
 // A stay added to another booking loses only the stay: the person keeps the rest.
-export const removeRefused = (data: any) => {
-  const cards = refusedCards(data);
-  if (isStayPrimary(data)) return withoutPeople(data, cards);
+export const removePeople = (data: any, cards: string[]) => {
+  if (isStayPrimary(data)) {
+    const next = withoutPeople(data, cards);
+    for (const key of ['food', 'travel', 'adhyayan']) {
+      const addon = next[key];
+      if (!addon) continue;
+      const groups = addon.mumukshuGroup ?? addon.guestGroup ?? addon.mumukshus ?? addon.guests;
+      if (!groups?.length) delete next[key];
+    }
+    return next;
+  }
   const { room, validationData, ...rest } = data;
-  if (everyoneRefused(data)) return rest;
+  const roomDetails = withoutPeople(validationData.roomDetails, cards);
   return {
     ...rest,
-    room: withoutPeople(room, cards),
-    validationData: withoutPeople(validationData, cards),
+    ...(roomDetails.length ? { room: withoutPeople(room, cards) } : {}),
+    validationData: { ...validationData, roomDetails },
   };
+};
+
+export const stayLabel = ({ status: state, reason, holdReason }: any) => {
+  if (state === status.STATUS_AVAILABLE) return 'Available';
+  if (state === status.STATUS_WAITING) {
+    if (holdReason === 'ROOM_UNAVAILABLE') return 'Waitlist · No room free';
+    if (holdReason === 'UTSAV_BOUNDARY') return 'Waitlist · Next to an Utsav';
+    return 'Waitlist';
+  }
+  if (/^(Already has a room|Room already booked)/.test(reason)) return 'Room already booked';
+  if (/^(Already has a flat|Flat already booked)/.test(reason)) return 'Flat already booked';
+  if (/^(Closed on these dates|Dates are blocked)/.test(reason)) return 'Closed on these dates';
+  return reason?.replace(/^(At .+) on these dates$/, '$1') || 'Cannot book this stay';
 };
 
 export const continueLabel = (data: any) => {

@@ -96,7 +96,7 @@ const FlatBooking = () => {
   };
 
   const isMumukshuFormValid = () => {
-    if (!mumukshuForm.startDay) {
+    if (!mumukshuForm.startDay || !mumukshuForm.endDay) {
       return false;
     }
 
@@ -108,7 +108,19 @@ const FlatBooking = () => {
   const [guestForm, setGuestForm] = useState(INITIAL_GUEST_FORM);
   useFocusEffect(
     useCallback(() => {
-      if (keepPeople()) return;
+      const cards = keepPeople();
+      if (cards) {
+        setGuestForm((prev) => ({
+          ...prev,
+          guests: prev.guests.filter((person: any) => cards.includes(person.cardno)),
+        }));
+        setMumukshuForm((prev) => ({
+          ...prev,
+          mumukshus: prev.mumukshus.filter((person) => cards.includes(person.cardno)),
+        }));
+        return;
+      }
+      setMumukshuForm(({ startDay, endDay }) => ({ ...INITIAL_MUMUKSHU_FORM, startDay, endDay }));
       // The calendar keeps its dates, so only the people are cleared.
       setGuestForm(({ startDay, endDay }) => ({ ...INITIAL_GUEST_FORM, startDay, endDay }));
     }, [])
@@ -143,7 +155,7 @@ const FlatBooking = () => {
   };
 
   const isGuestFormValid = () => {
-    if (!guestForm.startDay) {
+    if (!guestForm.startDay || !guestForm.endDay) {
       return false;
     }
 

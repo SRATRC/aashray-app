@@ -3,11 +3,11 @@ import { colors, icons } from '@/src/constants';
 import { useBookingStore } from '@/src/stores';
 import { MaterialIcons } from '@expo/vector-icons';
 import HorizontalSeparator from '../HorizontalSeparator';
-import PeopleStatus from '../PeopleStatus';
+import PeopleStatus, { type StayCardProps } from '../PeopleStatus';
 import PrimaryAddonBookingCard from '../PrimaryAddonBookingCard';
 import moment from 'moment';
 
-const MumukshuFlatBookingDetails: React.FC<{ containerStyles: any }> = ({ containerStyles }) => {
+const MumukshuFlatBookingDetails: React.FC<StayCardProps> = ({ containerStyles, onRemove }) => {
   const data = useBookingStore((state) => state.mumukshuData);
 
   const formattedStartDate = moment(data?.flat?.startDay).format('Do MMMM');
@@ -28,12 +28,12 @@ const MumukshuFlatBookingDetails: React.FC<{ containerStyles: any }> = ({ contai
         </View>
       </View>
 
-      <HorizontalSeparator otherStyles={'mb-4'} />
+      <HorizontalSeparator otherStyles={'mb-2'} />
 
-      <PeopleStatus stays={validationData ?? []} data={data} />
+      <PeopleStatus onRemove={onRemove} stays={validationData ?? []} data={data} />
 
       <View className="mb-4 gap-y-2">
-        {validationData && validationData.length > 0 && (
+        {validationData?.[0]?.flatno && (
           <View className="flex flex-row items-center gap-x-2 px-6">
             <MaterialIcons name="meeting-room" size={16} color={colors.gray_400} />
             <Text className="font-pregular text-gray-400">Flat Number:</Text>

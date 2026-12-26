@@ -16,7 +16,7 @@ import GuestEventBookingDetails from '@/src/components/booking details cards/Gue
 import GuestFlatBookingDetails from '@/src/components/booking details cards/GuestFlatBookingDetails';
 import PageHeader from '@/src/components/PageHeader';
 import CustomButton from '@/src/components/CustomButton';
-import { continueLabel, nobodyLeft, refusedCards, removeRefused } from '@/src/utils/groupStays';
+import { useStayEdits } from '@/src/components/StayEdits';
 import handleAPICall from '@/src/utils/HandleApiCall';
 import CustomModal from '@/src/components/CustomModal';
 import useScreenSettled from '@/src/hooks/useScreenSettled';
@@ -67,6 +67,8 @@ const guestBookingReview = () => {
     });
   };
 
+  const edits = useStayEdits(guestData, setGuestData);
+
   const fetchValidation = useCallback(async () => {
     return new Promise((resolve, reject) => {
       handleAPICall(
@@ -75,7 +77,6 @@ const guestBookingReview = () => {
         null,
         { ...transformedData, per_person: true },
         (res: any) => {
-          setGuestData((prev: any) => ({ ...prev, validationData: res.data }));
           resolve(res.data);
         },
         () => {},
@@ -89,12 +90,11 @@ const guestBookingReview = () => {
     isError: isValidationDataError,
     error: validationDataError,
     data: validationData,
-    refetch: refetchValidation,
   }: any = useQuery({
-    queryKey: ['guestConfirmationValidations', user.cardno, JSON.stringify(guestData)],
+    queryKey: ['guestConfirmationValidations', user.cardno, transformedData],
     queryFn: fetchValidation,
     retry: false,
-    enabled: !!user.cardno,
+    enabled: edits.validate && !!user.cardno,
   });
 
   // Enrich validation data with guest names from stored form data (for room, adhyayan, and flat)
@@ -112,13 +112,13 @@ const guestBookingReview = () => {
 
   console.log('ENRICHED VALIDATION DATA: ', JSON.stringify(enrichedValidationData));
 
-  // Force refetch validation when screen comes into focus
+  // Only the visible screen owns the current preview.
   useFocusEffect(
     useCallback(() => {
-      if (user.cardno) {
-        refetchValidation();
+      if (validationData && edits.validate) {
+        setGuestData((prev: any) => ({ ...prev, validationData }));
       }
-    }, [user.cardno, refetchValidation])
+    }, [validationData, edits.validate, setGuestData])
   );
 
   const handleCloseValidationModal = useCallback(() => {
@@ -156,9 +156,8 @@ const guestBookingReview = () => {
       0
     ) || 0);
 
-  const someoneRefused = refusedCards(guestData).length > 0;
-  const continueWithoutRefused = () =>
-    nobodyLeft(guestData) ? router.back() : setGuestData(removeRefused);
+  const { someoneRefused, continueWithoutRefused } = edits;
+  if (edits.emptyScreen) return edits.emptyScreen;
 
   return (
     <SafeAreaView className="h-full bg-white" edges={['top', 'right', 'left']}>
@@ -168,9 +167,13 @@ const guestBookingReview = () => {
         contentContainerStyle={{ paddingBottom: 20 }}>
         <PageHeader title="Review Booking" />
 
-        {guestData.room && <GuestRoomBookingDetails containerStyles={'mt-2'} />}
+        {guestData.room && (
+          <GuestRoomBookingDetails onRemove={edits.onRemove} containerStyles={'mt-2'} />
+        )}
         {guestData.utsav && <GuestEventBookingDetails containerStyles={'mt-2'} />}
-        {guestData.flat && <GuestFlatBookingDetails containerStyles={'mt-2'} />}
+        {guestData.flat && (
+          <GuestFlatBookingDetails onRemove={edits.onRemove} containerStyles={'mt-2'} />
+        )}
         {guestData.adhyayan && <GuestAdhyayanBookingDetails containerStyles={'mt-2'} />}
         {guestData.food && <GuestFoodBookingDetails containerStyles={'mt-2'} />}
 
@@ -450,9 +453,11 @@ const guestBookingReview = () => {
       </ScrollView>
 
       <ShadowBox className="w-full border-t border-gray-200 bg-white px-4 py-4">
+        {edits.undo}
         {someoneRefused ? (
           <CustomButton
-            text={continueLabel(guestData)}
+            text={edits.label}
+            textStyles="shrink text-center !text-gray-900"
             handlePress={continueWithoutRefused}
             containerStyles="mb-8 min-h-[52px]"
           />

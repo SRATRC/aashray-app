@@ -4,10 +4,10 @@ import { icons } from '@/src/constants';
 import { useBookingStore } from '@/src/stores';
 import HorizontalSeparator from '../HorizontalSeparator';
 import PrimaryAddonBookingCard from '../PrimaryAddonBookingCard';
-import PeopleStatus from '../PeopleStatus';
+import PeopleStatus, { type StayCardProps } from '../PeopleStatus';
 import moment from 'moment';
 
-const GuestRoomBookingDetails: React.FC<{ containerStyles: any }> = ({ containerStyles }) => {
+const GuestRoomBookingDetails: React.FC<StayCardProps> = ({ containerStyles, onRemove }) => {
   const guestData = useBookingStore((store) => store.guestData);
 
   const groupedBookings = useMemo(() => {
@@ -15,18 +15,20 @@ const GuestRoomBookingDetails: React.FC<{ containerStyles: any }> = ({ container
     const groups: { [key: string]: any } = {};
 
     roomDetails.forEach((booking: any) => {
-      const range = booking.range || (() => {
-        if (booking.dates) {
-          const parts = booking.dates.split(' to ');
-          if (parts.length === 2) {
-            return { start: parts[0], end: parts[1] };
+      const range =
+        booking.range ||
+        (() => {
+          if (booking.dates) {
+            const parts = booking.dates.split(' to ');
+            if (parts.length === 2) {
+              return { start: parts[0], end: parts[1] };
+            }
           }
-        }
-        return {
-          start: guestData?.room?.startDay,
-          end: guestData?.room?.endDay,
-        };
-      })();
+          return {
+            start: guestData?.room?.startDay,
+            end: guestData?.room?.endDay,
+          };
+        })();
 
       const key = `${range.start}-${range.end}`;
       if (!groups[key]) {
@@ -56,9 +58,9 @@ const GuestRoomBookingDetails: React.FC<{ containerStyles: any }> = ({ container
           </View>
         </View>
 
-        <HorizontalSeparator otherStyles={'mb-4'} />
+        <HorizontalSeparator otherStyles={'mb-2'} />
 
-        <PeopleStatus stays={group.bookings} data={guestData} />
+        <PeopleStatus onRemove={onRemove} stays={group.bookings} data={guestData} />
       </>
     );
   };

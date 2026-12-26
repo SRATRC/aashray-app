@@ -3,16 +3,15 @@ import { icons } from '@/src/constants';
 import { useBookingStore } from '@/src/stores';
 import HorizontalSeparator from '../HorizontalSeparator';
 import PrimaryAddonBookingCard from '../PrimaryAddonBookingCard';
-import PeopleStatus from '../PeopleStatus';
+import PeopleStatus, { type StayCardProps } from '../PeopleStatus';
 import moment from 'moment';
 
-const GuestFlatBookingDetails: React.FC<{ containerStyles: any }> = ({ containerStyles }) => {
+const GuestFlatBookingDetails: React.FC<StayCardProps> = ({ containerStyles, onRemove }) => {
   const guestData = useBookingStore((store) => store.guestData);
   const formattedStartDate = moment(guestData?.flat?.startDay).format('Do MMMM');
   const formattedEndDate = guestData?.flat?.endDay
     ? moment(guestData?.flat?.endDay).format('Do MMMM, YYYY')
     : null;
-
 
   return (
     <PrimaryAddonBookingCard containerStyles={containerStyles} title="Flat Booking">
@@ -25,9 +24,13 @@ const GuestFlatBookingDetails: React.FC<{ containerStyles: any }> = ({ container
         </View>
       </View>
 
-      <HorizontalSeparator otherStyles={'mb-4'} />
+      <HorizontalSeparator otherStyles={'mb-2'} />
 
-      <PeopleStatus stays={guestData?.validationData?.flatDetails ?? []} data={guestData} />
+      <PeopleStatus
+        onRemove={onRemove}
+        stays={guestData?.validationData?.flatDetails ?? []}
+        data={guestData}
+      />
       {/* {guestData.flat.charge && (
         <View className="flex flex-row items-center gap-x-2 px-6 pb-4">
           <Image source={icons.charge} className="h-4 w-4" resizeMode="contain" />

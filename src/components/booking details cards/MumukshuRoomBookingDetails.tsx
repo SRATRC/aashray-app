@@ -4,11 +4,11 @@ import { icons } from '@/src/constants';
 import { useBookingStore } from '@/src/stores';
 
 import HorizontalSeparator from '../HorizontalSeparator';
-import PeopleStatus from '../PeopleStatus';
+import PeopleStatus, { type StayCardProps } from '../PeopleStatus';
 import PrimaryAddonBookingCard from '../PrimaryAddonBookingCard';
 import moment from 'moment';
 
-const MumukshuRoomBookingDetails: React.FC<{ containerStyles: any }> = ({ containerStyles }) => {
+const MumukshuRoomBookingDetails: React.FC<StayCardProps> = ({ containerStyles, onRemove }) => {
   const mumukshuData = useBookingStore((store) => store.mumukshuData);
 
   const groupedBookings = useMemo(() => {
@@ -16,18 +16,20 @@ const MumukshuRoomBookingDetails: React.FC<{ containerStyles: any }> = ({ contai
     const groups: { [key: string]: any } = {};
 
     roomDetails.forEach((booking: any) => {
-      const range = booking.range || (() => {
-        if (booking.dates) {
-          const parts = booking.dates.split(' to ');
-          if (parts.length === 2) {
-            return { start: parts[0], end: parts[1] };
+      const range =
+        booking.range ||
+        (() => {
+          if (booking.dates) {
+            const parts = booking.dates.split(' to ');
+            if (parts.length === 2) {
+              return { start: parts[0], end: parts[1] };
+            }
           }
-        }
-        return {
-          start: mumukshuData?.room?.startDay,
-          end: mumukshuData?.room?.endDay,
-        };
-      })();
+          return {
+            start: mumukshuData?.room?.startDay,
+            end: mumukshuData?.room?.endDay,
+          };
+        })();
 
       const key = `${range.start}-${range.end}`;
       if (!groups[key]) {
@@ -57,9 +59,9 @@ const MumukshuRoomBookingDetails: React.FC<{ containerStyles: any }> = ({ contai
           </View>
         </View>
 
-        <HorizontalSeparator otherStyles={'mb-4'} />
+        <HorizontalSeparator otherStyles={'mb-2'} />
 
-        <PeopleStatus stays={group.bookings} data={mumukshuData} />
+        <PeopleStatus onRemove={onRemove} stays={group.bookings} data={mumukshuData} />
       </>
     );
   };
