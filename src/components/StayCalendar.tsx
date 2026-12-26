@@ -88,9 +88,18 @@ function StayDay({
           style={{ left: day === start ? '50%' : 0, right: day === end ? '50%' : 0 }}
         />
       )}
-      <View
-        style={{ borderRadius: 20 }}
-        className={`h-10 w-10 items-center justify-center ${endpoint ? 'bg-secondary' : ''}`}>
+      {endpoint && (
+        <View
+          style={{
+            position: 'absolute',
+            width: 40,
+            height: 40,
+            borderRadius: 20,
+            backgroundColor: colors.orange,
+          }}
+        />
+      )}
+      <View className="h-10 w-10 items-center justify-center">
         <Text
           maxFontSizeMultiplier={1.35}
           className={`text-base ${endpoint ? 'font-psemibold text-gray-900' : state === 'disabled' && !inRange ? 'font-pregular text-gray-300' : muted && !inRange ? 'font-pregular text-gray-400' : 'font-pmedium text-gray-800'}`}>
@@ -126,6 +135,11 @@ export default function StayCalendar({
     moment(end).diff(start, 'days') === 1 &&
     periods.some((p) => p.kind === 'utsav' && p.from === end);
 
+  function changeMonth(move: () => void) {
+    setRejected(undefined);
+    move();
+  }
+
   function pick({ dateString: day }: DateData) {
     const checkout = range && start && !end && day >= start;
     const hit = affectedPeriod(periods, checkout ? start : day, checkout ? day : undefined);
@@ -147,10 +161,9 @@ export default function StayCalendar({
         initialDate={initial}
         minDate={minDate}
         disableArrowLeft={month <= minDate.slice(0, 7)}
-        onMonthChange={({ dateString }) => {
-          setMonth(dateString.slice(0, 7));
-          setRejected(undefined);
-        }}
+        onMonthChange={({ dateString }) => setMonth(dateString.slice(0, 7))}
+        onPressArrowLeft={changeMonth}
+        onPressArrowRight={changeMonth}
         onDayPress={pick}
         dayComponent={StayDay}
         style={{ paddingHorizontal: 0 }}
