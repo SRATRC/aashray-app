@@ -108,7 +108,9 @@ const FlatBooking = () => {
   const [guestForm, setGuestForm] = useState(INITIAL_GUEST_FORM);
   useFocusEffect(
     useCallback(() => {
-      if (!keepPeople()) setGuestForm(INITIAL_GUEST_FORM);
+      if (keepPeople()) return;
+      // The calendar keeps its dates, so only the people are cleared.
+      setGuestForm(({ startDay, endDay }) => ({ ...INITIAL_GUEST_FORM, startDay, endDay }));
     }, [])
   );
   const addGuestForm = () => {
