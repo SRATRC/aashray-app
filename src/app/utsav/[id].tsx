@@ -21,6 +21,7 @@ import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import CustomButton from '@/src/components/CustomButton';
 import handleAPICall from '@/src/utils/HandleApiCall';
+import { withGuestCards } from '@/src/utils/withGuestCards';
 import moment from 'moment';
 import CustomChipGroup from '@/src/components/CustomChipGroup';
 import GuestForm from '@/src/components/GuestForm';
@@ -450,10 +451,7 @@ const UtsavPage = () => {
               guests: guestForm.guests,
             },
             async (res: any) => {
-              const mergedGuests = guestForm.guests.map((guest: any, idx: number) => ({
-                ...guest,
-                ...(res.guests?.[idx] || {}),
-              }));
+              const mergedGuests = withGuestCards<any>(guestForm.guests, res.guests);
 
               setGuestForm((prev) => ({
                 ...prev,
@@ -467,10 +465,10 @@ const UtsavPage = () => {
 
               await updateGuestBooking('utsav', {
                 ...guestForm,
+                utsav,
                 guests: mergedGuests,
               });
 
-              await updateGuestBooking('utsav', guestForm);
               setGuestForm(INITIAL_GUEST_FORM);
 
               if (utsav.utsav_location !== 'Research Centre')
@@ -482,7 +480,7 @@ const UtsavPage = () => {
             }
           );
         } else {
-          await updateGuestBooking('utsav', guestForm);
+          await updateGuestBooking('utsav', { ...guestForm, utsav });
           setGuestForm(INITIAL_GUEST_FORM);
           if (utsav.utsav_location !== 'Research Centre')
             router.push('/guestBooking/bookingReview');

@@ -21,6 +21,7 @@ import ExpandableItem from '../ExpandableItem';
 import HorizontalSeparator from '../HorizontalSeparator';
 import CustomEmptyMessage from '../CustomEmptyMessage';
 import BookingStatusDisplay from '../BookingStatusDisplay';
+import Callout from '../Callout';
 import moment from 'moment';
 
 const RoomBookingCancellation: React.FC = () => {
@@ -183,6 +184,9 @@ const RoomBookingCancellation: React.FC = () => {
       }
       containerStyles="mt-3">
       <HorizontalSeparator />
+      {item.status === status.STATUS_WAITING && item.hold_reason_message && (
+        <Callout variant="warning" message={item.hold_reason_message} overrideStyle="mt-3 mx-1" />
+      )}
       <View className="mt-2 flex flex-row items-center gap-x-2 px-2">
         <Image source={icons.ac} className="h-4 w-4" resizeMode="contain" />
         <Text className="font-pregular text-gray-400">Room Type:</Text>

@@ -11,6 +11,7 @@ import OtherMumukshuForm from '../OtherMumukshuForm';
 import CustomButton from '../CustomButton';
 import GuestForm from '../GuestForm';
 import handleAPICall from '@/src/utils/HandleApiCall';
+import { withGuestCards } from '@/src/utils/withGuestCards';
 import moment from 'moment';
 import CustomAlert from '../CustomAlert';
 
@@ -255,13 +256,9 @@ const FlatBooking = () => {
                   }));
                   setGuestInfo(guestInfoArray);
 
-                  const updatedGuests = guestForm.guests.map((formGuest) => {
-                    const matchingApiGuest = res.guests.find(
-                      (apiGuest: any) =>
-                        apiGuest.issuedto === formGuest.name || apiGuest.name === formGuest.name
-                    );
-                    return matchingApiGuest ? matchingApiGuest.cardno : (formGuest as any).cardno;
-                  });
+                  const updatedGuests = withGuestCards<any>(guestForm.guests, res.guests).map(
+                    (guest) => guest.cardno
+                  );
 
                   // Create the updated form object directly
                   const updatedGuestForm = {

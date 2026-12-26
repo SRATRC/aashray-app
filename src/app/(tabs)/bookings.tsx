@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { AppState, View, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { types } from '@/src/constants';
 import { useQueryClient } from '@tanstack/react-query';
@@ -9,6 +10,14 @@ import TravelBookingCancellation from '@/src/components/cancel booking/TravelBoo
 import AdhyayanBookingCancellation from '@/src/components/cancel booking/AdhyayanBookingCancellation';
 import EventBookingCancellation from '@/src/components/cancel booking/EventBookingCancellation';
 import CustomChipGroup from '@/src/components/CustomChipGroup';
+
+const LIST_QUERY: Record<string, string> = {
+  [types.booking_type_adhyayan]: 'adhyayanBooking',
+  [types.booking_type_room]: 'roomBooking',
+  [types.booking_type_food]: 'foodBooking',
+  [types.booking_type_travel]: 'travelBooking',
+  [types.booking_type_event]: 'utsavBooking',
+};
 
 const BookingCategories = () => {
   const queryClient = useQueryClient();
@@ -22,38 +31,20 @@ const BookingCategories = () => {
     types.booking_type_event,
   ];
 
-  const handleChipClick = (chipTitle: string) => {
-    setSelectedChip(chipTitle);
-    invalidateSelectedData(chipTitle);
-  };
-
-  const invalidateSelectedData = useCallback(
-    async (chip: string) => {
-      try {
-        switch (chip) {
-          case types.booking_type_room:
-            await queryClient.invalidateQueries({ queryKey: ['roomBooking'] });
-            break;
-          case types.booking_type_food:
-            await queryClient.invalidateQueries({ queryKey: ['foodBooking'] });
-            break;
-          case types.booking_type_travel:
-            await queryClient.invalidateQueries({ queryKey: ['travelBooking'] });
-            break;
-          case types.booking_type_adhyayan:
-            await queryClient.invalidateQueries({ queryKey: ['adhyayanBooking'] });
-            break;
-          case types.booking_type_event:
-            await queryClient.invalidateQueries({ queryKey: ['eventBooking'] });
-            break;
-          default:
-            break;
-        }
-      } catch (error) {
-        console.error('Error invalidating queries:', error);
-      }
-    },
-    [queryClient]
+  // Bookings change outside this tab (a new booking, a payment, staff), so refresh the open list each time it is shown.
+  useFocusEffect(
+    useCallback(() => {
+      const refresh = () =>
+        queryClient.invalidateQueries(
+          { queryKey: [LIST_QUERY[selectedChip]] },
+          { cancelRefetch: false }
+        );
+      refresh();
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') refresh();
+      });
+      return () => subscription.remove();
+    }, [queryClient, selectedChip])
   );
 
   return (
@@ -64,7 +55,7 @@ const BookingCategories = () => {
         <CustomChipGroup
           chips={CHIPS}
           selectedChip={selectedChip}
-          handleChipPress={handleChipClick}
+          handleChipPress={setSelectedChip}
         />
       </View>
 
