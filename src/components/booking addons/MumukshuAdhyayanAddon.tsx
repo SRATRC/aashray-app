@@ -99,7 +99,7 @@ const MumukshuAdhyayanAddon: React.FC<MumukshuAdhyayanAddonProps> = ({
             if (isSelected) {
               setAdhyayanForm((prev: any) => ({
                 ...prev,
-                adhyayan: null,
+                adhyayan: {},
               }));
               setMumukshuData((prev: any) => {
                 const { adhyayan, ...rest } = prev;

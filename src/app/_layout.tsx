@@ -10,6 +10,7 @@ import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useAuthStore } from '@/src/stores';
 import { useDeepLinkHandler } from '@/src/hooks/useDeepLinkHandler';
+import { useNotificationTap } from '@/src/hooks/useNotificationTap';
 import { ParsedDeepLink } from '@/src/types/deeplink';
 import Toast from 'react-native-toast-message';
 import UpdateManager from '@/src/utils/updateManager';
@@ -115,6 +116,8 @@ const AppNavigator = () => {
     isAuthenticated: authState.isFullyOnboarded,
     onUnauthenticatedDeepLink: handleUnauthenticatedDeepLink,
   });
+
+  useNotificationTap(authState.isFullyOnboarded);
 
   // Since SDK 58 a guarded screen redirects instead of disappearing, and the default target can be
   // +not-found (or loop on it). Send every denied route to the screen this user's state belongs on.

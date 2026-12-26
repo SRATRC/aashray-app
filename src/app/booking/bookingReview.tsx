@@ -1,4 +1,5 @@
-import { View, Text, ScrollView, Platform } from 'react-native';
+import { View, Text, Platform } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useState, useCallback } from 'react';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -11,6 +12,7 @@ import RoomBookingDetails from '@/src/components/booking details cards/RoomBooki
 import PageHeader from '@/src/components/PageHeader';
 import TravelBookingDetails from '@/src/components/booking details cards/TravelBookingDetails';
 import AdhyayanBookingDetails from '@/src/components/booking details cards/AdhyayanBookingDetails';
+import LongerStayReason, { isOverNightLimit } from '@/src/components/LongerStayReason';
 import CustomButton from '@/src/components/CustomButton';
 import FoodBookingDetails from '@/src/components/booking details cards/FoodBookingDetails';
 import handleAPICall from '@/src/utils/HandleApiCall';
@@ -40,6 +42,7 @@ const bookingReview = () => {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPayLaterModal, setShowPayLaterModal] = useState(false);
+  const [extraStayReason, setExtraStayReason] = useState('');
 
   const payload = prepareMumukshuRequestBody(user, mumukshuData);
 
@@ -73,6 +76,12 @@ const bookingReview = () => {
     enabled: !!user.cardno,
   });
 
+  const overNightLimit = isOverNightLimit(validationData);
+  const canSubmit = !!validationData && (!overNightLimit || !!extraStayReason.trim());
+  const bookingPayload = overNightLimit
+    ? { ...payload, extra_stay_reason: extraStayReason.trim() }
+    : payload;
+
   // Force refetch validation when screen comes into focus
   useFocusEffect(
     useCallback(() => {
@@ -98,7 +107,7 @@ const bookingReview = () => {
       setIsSubmitting(false);
     };
 
-    const payLaterPayload = { ...payload, pay_later: true };
+    const payLaterPayload = { ...bookingPayload, pay_later: true };
     await handleAPICall('POST', '/mumukshu/booking', null, payLaterPayload, onSuccess, onFinally);
   };
 
@@ -119,13 +128,20 @@ const bookingReview = () => {
 
   return (
     <SafeAreaView className="h-full bg-white" edges={['top', 'right', 'left']}>
-      <ScrollView
+      <KeyboardAwareScrollView
+        bottomOffset={62}
+        keyboardShouldPersistTaps="handled"
         alwaysBounceVertical={false}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 20 }}>
         <PageHeader title="Review Booking" />
 
         {mumukshuData.room && <RoomBookingDetails containerStyles={'mt-2'} />}
+        <LongerStayReason
+          validationData={validationData}
+          value={extraStayReason}
+          onChange={setExtraStayReason}
+        />
         {mumukshuData.travel && <TravelBookingDetails containerStyles={'mt-2'} />}
         {mumukshuData.adhyayan && <AdhyayanBookingDetails containerStyles={'mt-2'} />}
         {mumukshuData.food && <FoodBookingDetails containerStyles={'mt-2'} />}
@@ -345,7 +361,7 @@ const bookingReview = () => {
             </ShadowBox>
           </View>
         )}
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       <ShadowBox className="w-full border-t border-gray-200 bg-white px-4 py-4">
         {validationData && validationData.totalCharge - totalCredits > 0 ? (
@@ -392,14 +408,14 @@ const bookingReview = () => {
                   'POST',
                   '/mumukshu/booking',
                   null,
-                  payload,
+                  bookingPayload,
                   onSuccess,
                   onFinally
                 );
               }}
               containerStyles="flex-1 min-h-[52px]"
               isLoading={isSubmitting}
-              isDisabled={!validationData}
+              isDisabled={!canSubmit}
               variant="solid"
             />
             <CustomButton
@@ -407,7 +423,7 @@ const bookingReview = () => {
               handlePress={() => setShowPayLaterModal(true)}
               containerStyles="flex-1 min-h-[52px]"
               isLoading={isSubmitting}
-              isDisabled={!validationData}
+              isDisabled={!canSubmit}
               variant="outline"
             />
           </View>
@@ -424,11 +440,18 @@ const bookingReview = () => {
                 setIsSubmitting(false);
               };
 
-              await handleAPICall('POST', '/mumukshu/booking', null, payload, onSuccess, onFinally);
+              await handleAPICall(
+                'POST',
+                '/mumukshu/booking',
+                null,
+                bookingPayload,
+                onSuccess,
+                onFinally
+              );
             }}
             containerStyles="mb-8 min-h-[52px]"
             isLoading={isSubmitting}
-            isDisabled={!validationData}
+            isDisabled={!canSubmit}
           />
         )}
       </ShadowBox>

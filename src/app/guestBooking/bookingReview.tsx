@@ -1,4 +1,5 @@
-import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, TouchableOpacity } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useState, useCallback, useRef } from 'react';
 import { BottomSheetModal } from '@gorhom/bottom-sheet';
@@ -15,6 +16,7 @@ import GuestFoodBookingDetails from '@/src/components/booking details cards/Gues
 import GuestEventBookingDetails from '@/src/components/booking details cards/GuestEventBookingDetails';
 import GuestFlatBookingDetails from '@/src/components/booking details cards/GuestFlatBookingDetails';
 import PageHeader from '@/src/components/PageHeader';
+import LongerStayReason, { isOverNightLimit } from '@/src/components/LongerStayReason';
 import CustomButton from '@/src/components/CustomButton';
 import { useStayEdits } from '@/src/components/StayEdits';
 import handleAPICall from '@/src/utils/HandleApiCall';
@@ -36,6 +38,7 @@ const guestBookingReview = () => {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPayLaterModal, setShowPayLaterModal] = useState(false);
+  const [extraStayReason, setExtraStayReason] = useState('');
 
   // Bottom sheet refs for room and adhyayan charges
   const roomChargeBottomSheetRef = useRef<BottomSheetModal>(null);
@@ -115,6 +118,12 @@ const guestBookingReview = () => {
 
   console.log('ENRICHED VALIDATION DATA: ', JSON.stringify(enrichedValidationData));
 
+  const overNightLimit = isOverNightLimit(validationData);
+  const canSubmit = !!validationData && (!overNightLimit || !!extraStayReason.trim());
+  const bookingPayload = overNightLimit
+    ? { ...transformedData, extra_stay_reason: extraStayReason.trim() }
+    : transformedData;
+
   // Only the visible screen owns the current preview.
   useFocusEffect(
     useCallback(() => {
@@ -140,7 +149,7 @@ const guestBookingReview = () => {
       setIsSubmitting(false);
     };
 
-    const payLaterPayload = { ...transformedData, pay_later: true };
+    const payLaterPayload = { ...bookingPayload, pay_later: true };
     await handleAPICall('POST', '/guest/booking', null, payLaterPayload, onSuccess, onFinally);
   };
 
@@ -164,19 +173,22 @@ const guestBookingReview = () => {
 
   return (
     <SafeAreaView className="h-full bg-white" edges={['top', 'right', 'left']}>
-      <ScrollView
+      <KeyboardAwareScrollView
+        bottomOffset={62}
+        keyboardShouldPersistTaps="handled"
         alwaysBounceVertical={false}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 20 }}>
         <PageHeader title="Review Booking" />
 
-        {guestData.room && (
-          <GuestRoomBookingDetails onRemove={edits.onRemove} containerStyles={'mt-2'} />
-        )}
+        {guestData.room && <GuestRoomBookingDetails onRemove={edits.onRemove} containerStyles={'mt-2'} />}
+        {guestData.flat && <GuestFlatBookingDetails onRemove={edits.onRemove} containerStyles={'mt-2'} />}
+        <LongerStayReason
+          validationData={validationData}
+          value={extraStayReason}
+          onChange={setExtraStayReason}
+        />
         {guestData.utsav && <GuestEventBookingDetails containerStyles={'mt-2'} />}
-        {guestData.flat && (
-          <GuestFlatBookingDetails onRemove={edits.onRemove} containerStyles={'mt-2'} />
-        )}
         {guestData.adhyayan && <GuestAdhyayanBookingDetails containerStyles={'mt-2'} />}
         {guestData.food && <GuestFoodBookingDetails containerStyles={'mt-2'} />}
 
@@ -453,7 +465,7 @@ const guestBookingReview = () => {
             </ShadowBox>
           </View>
         )}
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       <ShadowBox className="w-full border-t border-gray-200 bg-white px-4 py-4">
         {edits.undo}
@@ -510,14 +522,14 @@ const guestBookingReview = () => {
                   'POST',
                   '/guest/booking',
                   null,
-                  transformedData,
+                  bookingPayload,
                   onSuccess,
                   onFinally
                 );
               }}
               containerStyles="flex-1 min-h-[52px]"
               isLoading={isSubmitting}
-              isDisabled={!validationData}
+              isDisabled={!canSubmit}
               variant="solid"
             />
             <CustomButton
@@ -525,7 +537,7 @@ const guestBookingReview = () => {
               handlePress={() => setShowPayLaterModal(true)}
               containerStyles="flex-1 min-h-[52px]"
               isLoading={isSubmitting}
-              isDisabled={!validationData}
+              isDisabled={!canSubmit}
               variant="outline"
             />
           </View>
@@ -546,14 +558,14 @@ const guestBookingReview = () => {
                 'POST',
                 '/guest/booking',
                 null,
-                transformedData,
+                bookingPayload,
                 onSuccess,
                 onFinally
               );
             }}
             containerStyles="mb-8 min-h-[52px]"
             isLoading={isSubmitting}
-            isDisabled={!validationData}
+            isDisabled={!canSubmit}
           />
         )}
       </ShadowBox>

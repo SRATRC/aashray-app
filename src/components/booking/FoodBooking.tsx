@@ -8,6 +8,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { prepareMumukshuRequestBody } from '@/src/utils/preparingRequestBody';
 import { useTabBarPadding } from '@/src/hooks/useTabBarPadding';
 import handleAPICall from '@/src/utils/HandleApiCall';
+import { withGuestCards } from '@/src/utils/withGuestCards';
 import CustomButton from '../CustomButton';
 import CustomCalender from '../CustomCalender';
 import CustomChipGroup from '../CustomChipGroup';
@@ -411,14 +412,7 @@ const FoodBooking = () => {
                     guests: guests,
                   },
                   async (res: any) => {
-                    const updatedGuests = guestForm.guests.map((formGuest) => {
-                      const matchingApiGuest = res.guests.find(
-                        (apiGuest: any) => apiGuest.name === formGuest.name
-                      );
-                      return matchingApiGuest
-                        ? { ...formGuest, cardno: matchingApiGuest.cardno }
-                        : formGuest;
-                    });
+                    const updatedGuests = withGuestCards(guestForm.guests, res.guests);
 
                     const transformedData = transformGuestData({
                       ...guestForm,

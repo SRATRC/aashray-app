@@ -12,6 +12,7 @@ import SegmentedControl from '@/src/components/SegmentedControl';
 import CustomButton from '@/src/components/CustomButton';
 import CustomCalender from '@/src/components/CustomCalender';
 import handleAPICall from '@/src/utils/HandleApiCall';
+import { withGuestCards } from '@/src/utils/withGuestCards';
 import CustomChipGroup from '@/src/components/CustomChipGroup';
 import CustomModal from '../CustomModal';
 import GuestForm from '../GuestForm';
@@ -517,14 +518,7 @@ const RoomBooking = () => {
                             }));
                             setGuestInfo(guestInfoArray);
 
-                            const updatedGuests = guestForm.guests.map((formGuest) => {
-                              const matchingApiGuest = res.guests.find(
-                                (apiGuest: any) => apiGuest.issuedto === formGuest.name
-                              );
-                              return matchingApiGuest
-                                ? { ...formGuest, cardno: matchingApiGuest.cardno }
-                                : formGuest;
-                            });
+                            const updatedGuests = withGuestCards(guestForm.guests, res.guests);
 
                             // Create the updated form object directly
                             const updatedGuestForm = {

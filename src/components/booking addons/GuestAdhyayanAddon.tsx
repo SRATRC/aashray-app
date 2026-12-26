@@ -97,7 +97,7 @@ const GuestAdhyayanAddon: React.FC<GuestAdhyayanAddonProps> = ({
             if (isSelected) {
               setAdhyayanForm((prev: any) => ({
                 ...prev,
-                adhyayan: null,
+                adhyayan: {},
               }));
               setGuestData((prev: any) => {
                 const { adhyayan, ...rest } = prev;
