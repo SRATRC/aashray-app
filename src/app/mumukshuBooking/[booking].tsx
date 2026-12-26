@@ -359,6 +359,9 @@ const MumukshuAddons = () => {
           // Always remove food addon as it's never a main booking type
           delete cleanedData.food;
 
+          // The old answer was for the added room, which is gone now.
+          if (!isStayPrimary(cleanedData)) delete cleanedData.validationData;
+
           return cleanedData;
         });
       }
