@@ -1,9 +1,11 @@
 import { View, Text, Alert } from 'react-native';
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useAuthStore, useBookingStore } from '@/src/stores';
 import { types } from '@/src/constants';
+import { keepPeople } from '@/src/utils/groupStays';
+import { useClosedDates } from '@/src/hooks/useClosedDates';
 import { useTabBarPadding } from '@/src/hooks/useTabBarPadding';
 import CustomCalender from '../CustomCalender';
 import CustomChipGroup from '../CustomChipGroup';
@@ -48,6 +50,15 @@ const FlatBooking = () => {
   const setMumukshuInfo = useBookingStore((state) => state.setMumukshuInfo);
   const router = useRouter();
   const tabBarPadding = useTabBarPadding();
+  // A flat stays available in an Utsav, and from the last day of any other closed period.
+  const closedPeriods = useClosedDates()
+    .filter((period) => period.kind !== 'utsav')
+    .map(({ from, to, kind }) => ({
+      from,
+      to: from === to ? to : moment(to).subtract(1, 'day').format('YYYY-MM-DD'),
+      kind,
+      checkoutOnFirstDay: true,
+    }));
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [selectedChip, setSelectedChip] = useState(CHIPS[0]);
@@ -86,7 +97,7 @@ const FlatBooking = () => {
   };
 
   const isMumukshuFormValid = () => {
-    if (!mumukshuForm.startDay) {
+    if (!mumukshuForm.startDay || !mumukshuForm.endDay) {
       return false;
     }
 
@@ -96,6 +107,25 @@ const FlatBooking = () => {
   };
 
   const [guestForm, setGuestForm] = useState(INITIAL_GUEST_FORM);
+  useFocusEffect(
+    useCallback(() => {
+      const remaining = keepPeople();
+      if (remaining) {
+        setGuestForm((prev) => ({
+          ...prev,
+          guests: remaining(prev.guests),
+        }));
+        setMumukshuForm((prev) => ({
+          ...prev,
+          mumukshus: remaining(prev.mumukshus),
+        }));
+        return;
+      }
+      setMumukshuForm(({ startDay, endDay }) => ({ ...INITIAL_MUMUKSHU_FORM, startDay, endDay }));
+      // The calendar keeps its dates, so only the people are cleared.
+      setGuestForm(({ startDay, endDay }) => ({ ...INITIAL_GUEST_FORM, startDay, endDay }));
+    }, [])
+  );
   const addGuestForm = () => {
     setGuestForm((prev) => ({
       ...prev,
@@ -126,7 +156,7 @@ const FlatBooking = () => {
   };
 
   const isGuestFormValid = () => {
-    if (!guestForm.startDay) {
+    if (!guestForm.startDay || !guestForm.endDay) {
       return false;
     }
 
@@ -161,6 +191,7 @@ const FlatBooking = () => {
         keyboardShouldPersistTaps="handled">
         <CustomCalender
           type={'period'}
+          closedPeriods={closedPeriods}
           startDay={mumukshuForm.startDay}
           setStartDay={(day: any) => {
             setGuestForm((prev) => ({ ...prev, startDay: day, endDay: '' }));
@@ -260,30 +291,23 @@ const FlatBooking = () => {
                     (guest) => guest.cardno
                   );
 
-                  // Create the updated form object directly
-                  const updatedGuestForm = {
-                    ...guestForm,
+                  // Transform and save guest flat booking data
+                  const transformedData = {
+                    startDay: guestForm.startDay,
+                    endDay: guestForm.endDay,
                     guests: updatedGuests,
                   };
 
-                  // Update the state
-                  await new Promise((resolve) => {
-                    setGuestForm(() => {
-                      const newForm = updatedGuestForm;
-                      resolve(newForm);
-                      return newForm;
-                    });
-                  });
-
-                  // Transform and save guest flat booking data
-                  const transformedData = {
-                    startDay: updatedGuestForm.startDay,
-                    endDay: updatedGuestForm.endDay,
-                    guests: updatedGuestForm.guests,
-                  };
+                  // Keep the new card numbers, so "Change dates" does not create the guests again.
+                  setGuestForm((prev) => ({
+                    ...prev,
+                    guests: prev.guests.map((guest: any, i) => ({
+                      ...guest,
+                      cardno: guest.cardno || updatedGuests[i],
+                    })),
+                  }));
 
                   await updateGuestBooking('flat', transformedData);
-                  setGuestForm(INITIAL_GUEST_FORM);
                   router.push(`/guestBooking/${types.FLAT_DETAILS_TYPE}`);
                   setIsSubmitting(false);
                 },

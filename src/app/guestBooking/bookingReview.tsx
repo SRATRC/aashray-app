@@ -18,6 +18,7 @@ import GuestFlatBookingDetails from '@/src/components/booking details cards/Gues
 import PageHeader from '@/src/components/PageHeader';
 import LongerStayReason, { isOverNightLimit } from '@/src/components/LongerStayReason';
 import CustomButton from '@/src/components/CustomButton';
+import { useStayEdits } from '@/src/components/StayEdits';
 import handleAPICall from '@/src/utils/HandleApiCall';
 import CustomModal from '@/src/components/CustomModal';
 import useScreenSettled from '@/src/hooks/useScreenSettled';
@@ -69,15 +70,16 @@ const guestBookingReview = () => {
     });
   };
 
+  const edits = useStayEdits(guestData, setGuestData);
+
   const fetchValidation = useCallback(async () => {
     return new Promise((resolve, reject) => {
       handleAPICall(
         'POST',
         '/guest/validate',
         null,
-        transformedData,
+        { ...transformedData, per_person: true },
         (res: any) => {
-          setGuestData((prev: any) => ({ ...prev, validationData: res.data }));
           resolve(res.data);
         },
         () => {},
@@ -91,12 +93,14 @@ const guestBookingReview = () => {
     isError: isValidationDataError,
     error: validationDataError,
     data: validationData,
-    refetch: refetchValidation,
   }: any = useQuery({
-    queryKey: ['guestConfirmationValidations', user.cardno, JSON.stringify(guestData)],
+    queryKey: ['guestConfirmationValidations', user.cardno, transformedData],
     queryFn: fetchValidation,
     retry: false,
-    enabled: !!user.cardno,
+    // Rooms can go at any moment, so never reuse an earlier answer.
+    staleTime: 0,
+    gcTime: 0,
+    enabled: edits.validate && !!user.cardno,
   });
 
   // Enrich validation data with guest names from stored form data (for room, adhyayan, and flat)
@@ -120,13 +124,13 @@ const guestBookingReview = () => {
     ? { ...transformedData, extra_stay_reason: extraStayReason.trim() }
     : transformedData;
 
-  // Force refetch validation when screen comes into focus
+  // Only the visible screen owns the current preview.
   useFocusEffect(
     useCallback(() => {
-      if (user.cardno) {
-        refetchValidation();
+      if (validationData && edits.validate) {
+        setGuestData((prev: any) => ({ ...prev, validationData }));
       }
-    }, [user.cardno, refetchValidation])
+    }, [validationData, edits.validate, setGuestData])
   );
 
   const handleCloseValidationModal = useCallback(() => {
@@ -164,6 +168,9 @@ const guestBookingReview = () => {
       0
     ) || 0);
 
+  const { someoneRefused, continueWithoutRefused } = edits;
+  if (edits.emptyScreen) return edits.emptyScreen;
+
   return (
     <SafeAreaView className="h-full bg-white" edges={['top', 'right', 'left']}>
       <KeyboardAwareScrollView
@@ -174,8 +181,8 @@ const guestBookingReview = () => {
         contentContainerStyle={{ paddingBottom: 20 }}>
         <PageHeader title="Review Booking" />
 
-        {guestData.room && <GuestRoomBookingDetails containerStyles={'mt-2'} />}
-        {guestData.flat && <GuestFlatBookingDetails containerStyles={'mt-2'} />}
+        {guestData.room && <GuestRoomBookingDetails onRemove={edits.onRemove} containerStyles={'mt-2'} />}
+        {guestData.flat && <GuestFlatBookingDetails onRemove={edits.onRemove} containerStyles={'mt-2'} />}
         <LongerStayReason
           validationData={validationData}
           value={extraStayReason}
@@ -461,7 +468,15 @@ const guestBookingReview = () => {
       </KeyboardAwareScrollView>
 
       <ShadowBox className="w-full border-t border-gray-200 bg-white px-4 py-4">
-        {validationData && validationData.totalCharge - totalCredits > 0 ? (
+        {edits.undo}
+        {someoneRefused ? (
+          <CustomButton
+            text={edits.label}
+            textStyles="shrink text-center !text-gray-900"
+            handlePress={continueWithoutRefused}
+            containerStyles="mb-8 min-h-[52px]"
+          />
+        ) : validationData && validationData.totalCharge - totalCredits > 0 ? (
           <View className="mb-8 flex-row gap-x-4">
             <CustomButton
               text="Pay Now"

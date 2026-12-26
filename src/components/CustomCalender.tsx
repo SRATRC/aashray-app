@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
+import { View } from 'react-native';
 import { colors } from '../constants';
 import { Calendar } from 'react-native-calendars';
 import moment from 'moment';
+import StayCalendar from './StayCalendar';
+import type { ClosedPeriod } from '../hooks/useClosedDates';
 
 const MIN_DATE = moment(new Date()).add(1, 'days').format('YYYY-MM-DD');
 
-interface CustomCalenderProps {
+export interface CustomCalenderProps {
   type?: any;
   startDay?: any;
   setStartDay?: any;
@@ -14,9 +17,17 @@ interface CustomCalenderProps {
   selectedDay?: any;
   setSelectedDay?: any;
   minDate?: any;
+  closedPeriods?: ClosedPeriod[];
 }
 
-const CustomCalender: React.FC<CustomCalenderProps> = ({
+const CustomCalender = (props: CustomCalenderProps) =>
+  props.closedPeriods ? (
+    <StayCalendar {...props} minDate={props.minDate || MIN_DATE} periods={props.closedPeriods} />
+  ) : (
+    <PlainCalendar {...props} />
+  );
+
+const PlainCalendar: React.FC<CustomCalenderProps> = ({
   type,
   startDay,
   setStartDay,
@@ -67,37 +78,39 @@ const CustomCalender: React.FC<CustomCalenderProps> = ({
   };
 
   return (
-    <Calendar
-      className="mt-5"
-      minDate={minDate ? minDate : MIN_DATE}
-      initialDate={minDate ? minDate : MIN_DATE}
-      disableArrowLeft={disableLeftArrow}
-      onMonthChange={handleMonthChange}
-      onDayPress={(day: any) => {
-        if (type === 'period') {
-          handlePeriodPress(day);
-        } else {
-          setSelectedDay(day.dateString);
+    <View>
+      <Calendar
+        className="mt-5"
+        minDate={minDate ? minDate : MIN_DATE}
+        initialDate={minDate ? minDate : MIN_DATE}
+        disableArrowLeft={disableLeftArrow}
+        onMonthChange={handleMonthChange}
+        onDayPress={(day: any) => {
+          if (type === 'period') {
+            handlePeriodPress(day);
+          } else {
+            setSelectedDay(day.dateString);
+          }
+        }}
+        markedDates={
+          type === 'period'
+            ? markedDates
+            : {
+                [selectedDay]: {
+                  textColor: 'white',
+                  selected: true,
+                  disableTouchEvent: true,
+                  selectedColor: colors.orange,
+                },
+              }
         }
-      }}
-      markedDates={
-        type === 'period'
-          ? markedDates
-          : {
-              [selectedDay]: {
-                textColor: 'white',
-                selected: true,
-                disableTouchEvent: true,
-                selectedColor: colors.orange,
-              },
-            }
-      }
-      markingType={type}
-      theme={{
-        arrowColor: colors.orange,
-        todayTextColor: colors.orange,
-      }}
-    />
+        markingType={type ?? 'custom'}
+        theme={{
+          arrowColor: colors.orange,
+          todayTextColor: colors.orange,
+        }}
+      />
+    </View>
   );
 };
 

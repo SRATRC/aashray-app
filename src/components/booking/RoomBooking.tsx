@@ -4,8 +4,10 @@ import { useFocusEffect } from 'expo-router';
 import { useRouter } from 'expo-router';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { types, dropdowns, status } from '@/src/constants';
+import { keepPeople } from '@/src/utils/groupStays';
 import { useAuthStore, useBookingStore } from '@/src/stores';
 import { useTabBarPadding } from '@/src/hooks/useTabBarPadding';
+import { useClosedDates } from '@/src/hooks/useClosedDates';
 import SegmentedControl from '@/src/components/SegmentedControl';
 import CustomButton from '@/src/components/CustomButton';
 import CustomCalender from '@/src/components/CustomCalender';
@@ -80,6 +82,7 @@ const RoomBooking = () => {
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
   const tabBarPadding = useTabBarPadding();
+  const closedPeriods = useClosedDates();
   const updateGuestBooking = useBookingStore((state) => state.updateGuestBooking);
   const updateMumukshuBooking = useBookingStore((state) => state.updateMumukshuBooking);
   const setGuestInfo = useBookingStore((state) => state.setGuestInfo);
@@ -99,6 +102,19 @@ const RoomBooking = () => {
 
   useFocusEffect(
     useCallback(() => {
+      const remaining = keepPeople();
+      if (remaining) {
+        setGuestForm((prev) => ({
+          ...prev,
+          guests: remaining(prev.guests),
+        }));
+        setMumukshuForm((prev) => ({
+          ...prev,
+          mumukshus: remaining(prev.mumukshus),
+        }));
+        return;
+      }
+
       setGuestForm(INITIAL_GUEST_FORM);
       setMumukshuForm(INITIAL_MUMUKSHU_FORM);
       setMultiDayForm(INITIAL_MULTI_DAY_FORM);
@@ -349,6 +365,7 @@ const RoomBooking = () => {
             <View>
               <CustomCalender
                 key={resetKey}
+                closedPeriods={closedPeriods}
                 type={'period'}
                 startDay={multiDayForm.startDay}
                 setStartDay={(day: any) => {
@@ -523,7 +540,6 @@ const RoomBooking = () => {
 
                             updateGuestBooking('room', temp);
                             setIsSubmitting(false);
-                            setGuestForm(INITIAL_GUEST_FORM);
                             router.push(`/guestBooking/${types.ROOM_DETAILS_TYPE}`);
                           },
                           () => {
@@ -607,6 +623,7 @@ const RoomBooking = () => {
             <View>
               <CustomCalender
                 key={resetKey}
+                closedPeriods={closedPeriods}
                 selectedDay={selectedDay}
                 setSelectedDay={(day: any) => setSelectedDay(day)}
               />
@@ -790,11 +807,12 @@ const RoomBooking = () => {
                 containerStyles="mt-10 min-h-[62px]"
                 isLoading={isSubmitting}
                 isDisabled={
-                  selectedChip === CHIPS[1]
+                  !selectedDay ||
+                  (selectedChip === CHIPS[1]
                     ? !isSingleDayGuestFormValid()
                     : selectedChip === CHIPS[2]
                       ? !isSingleDayMumukshuFormValid()
-                      : false
+                      : false)
                 }
               />
             </View>

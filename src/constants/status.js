@@ -10,6 +10,7 @@ const STATUS_REJECTED = 'rejected';
 const STATUS_ACTIVE = 'active';
 const STATUS_INACTIVE = 'inactive';
 const STATUS_AVAILABLE = 'available';
+const STATUS_NOT_AVAILABLE = 'not available';
 const STATUS_TAKEN = 'taken';
 const STATUS_OPEN = 'open';
 const STATUS_CLOSED = 'closed';
@@ -49,6 +50,7 @@ export default {
   STATUS_ACTIVE,
   STATUS_INACTIVE,
   STATUS_AVAILABLE,
+  STATUS_NOT_AVAILABLE,
   STATUS_TAKEN,
   STATUS_OPEN,
   STATUS_CLOSED,

@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import PageHeader from '@/src/components/PageHeader';
 import LongerStayReason, { isOverNightLimit } from '@/src/components/LongerStayReason';
 import CustomButton from '@/src/components/CustomButton';
+import { useStayEdits } from '@/src/components/StayEdits';
 import handleAPICall from '@/src/utils/HandleApiCall';
 import MumukshuAdhyayanBookingDetails from '@/src/components/booking details cards/MumukshuAdhyayanBookingDetails';
 import MumukshuRoomBookingDetails from '@/src/components/booking details cards/MumukshuRoomBookingDetails';
@@ -126,15 +127,16 @@ const mumukshuBookingReview = () => {
     });
   };
 
+  const edits = useStayEdits(mumukshuData, setMumukshuData);
+
   const fetchValidation = useCallback(async () => {
     return new Promise<ValidationData>((resolve, reject) => {
       handleAPICall(
         'POST',
         '/mumukshu/validate',
         null,
-        transformedData,
+        { ...transformedData, per_person: true },
         (res: any) => {
-          setMumukshuData((prev: any) => ({ ...prev, validationData: res.data }));
           resolve(res.data);
         },
         () => {},
@@ -150,12 +152,14 @@ const mumukshuBookingReview = () => {
     isError: isValidationDataError,
     error: validationDataError,
     data: validationData,
-    refetch: refetchValidation,
   } = useQuery<ValidationData, Error>({
-    queryKey: ['mumukshuConfirmationValidations', user.cardno, JSON.stringify(mumukshuData)],
+    queryKey: ['mumukshuConfirmationValidations', user.cardno, transformedData],
     queryFn: fetchValidation,
     retry: false,
-    enabled: !!user.cardno,
+    // Rooms can go at any moment, so never reuse an earlier answer.
+    staleTime: 0,
+    gcTime: 0,
+    enabled: edits.validate && !!user.cardno,
   });
 
   // Enrich validation data with mumukshu names from stored form data (only for room and flat)
@@ -177,13 +181,13 @@ const mumukshuBookingReview = () => {
     ? { ...transformedData, extra_stay_reason: extraStayReason.trim() }
     : transformedData;
 
-  // Force refetch validation when screen comes into focus
+  // Only the visible screen owns the current preview.
   useFocusEffect(
     useCallback(() => {
-      if (user.cardno) {
-        refetchValidation();
+      if (validationData && edits.validate) {
+        setMumukshuData((prev: any) => ({ ...prev, validationData }));
       }
-    }, [user.cardno, refetchValidation])
+    }, [validationData, edits.validate, setMumukshuData])
   );
 
   const handleCloseValidationModal = useCallback(() => {
@@ -243,6 +247,9 @@ const mumukshuBookingReview = () => {
         )
       : 0);
 
+  const { someoneRefused, continueWithoutRefused } = edits;
+  if (edits.emptyScreen) return edits.emptyScreen;
+
   return (
     <SafeAreaView className="h-full bg-white" edges={['top', 'left', 'right']}>
       <KeyboardAwareScrollView
@@ -253,8 +260,8 @@ const mumukshuBookingReview = () => {
         contentContainerStyle={{ paddingBottom: 20 }}>
         <PageHeader title="Review Booking" />
 
-        {mumukshuData.room && <MumukshuRoomBookingDetails containerStyles={'mt-2'} />}
-        {mumukshuData.flat && <MumukshuFlatBookingDetails containerStyles={'mt-2'} />}
+        {mumukshuData.room && <MumukshuRoomBookingDetails onRemove={edits.onRemove} containerStyles={'mt-2'} />}
+        {mumukshuData.flat && <MumukshuFlatBookingDetails onRemove={edits.onRemove} containerStyles={'mt-2'} />}
         <LongerStayReason
           validationData={validationData}
           value={extraStayReason}
@@ -542,7 +549,15 @@ const mumukshuBookingReview = () => {
       </KeyboardAwareScrollView>
 
       <ShadowBox className="w-full border-t border-gray-200 bg-white px-4 py-4">
-        {validationData && validationData.totalCharge - totalCredits > 0 ? (
+        {edits.undo}
+        {someoneRefused ? (
+          <CustomButton
+            text={edits.label}
+            textStyles="shrink text-center !text-gray-900"
+            handlePress={continueWithoutRefused}
+            containerStyles="mb-8 min-h-[52px]"
+          />
+        ) : validationData && validationData.totalCharge - totalCredits > 0 ? (
           <View className="mb-8 flex-row gap-x-4">
             <CustomButton
               text="Pay Now"

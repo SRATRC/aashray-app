@@ -9,6 +9,8 @@ import { FontAwesome } from '@expo/vector-icons';
 import { ShadowBox } from '@/src/components/ShadowBox';
 import { prepareMumukshuRequestBody } from '@/src/utils/preparingRequestBody';
 import { useAuthStore, useBookingStore } from '@/src/stores';
+import { alignAddon, isStayPrimary } from '@/src/utils/groupStays';
+import { useStayEdits } from '@/src/components/StayEdits';
 import PageHeader from '@/src/components/PageHeader';
 import CustomButton from '@/src/components/CustomButton';
 import MumukshuRoomBookingDetails from '@/src/components/booking details cards/MumukshuRoomBookingDetails';
@@ -271,15 +273,24 @@ const MumukshuAddons = () => {
     return prepareMumukshuRequestBody(user, mumukshuData);
   }, [user, mumukshuData]);
 
+  const edits = useStayEdits(mumukshuData, setMumukshuData);
+
+  useEffect(() => {
+    if (!isStayPrimary(mumukshuData)) return;
+    const align = (form: any) => alignAddon(form, mumukshus);
+    setFoodForm(align);
+    setAdhyayanForm(align);
+    setTravelForm(align);
+  }, [mumukshuData.room, mumukshuData.flat]);
+
   const fetchValidation = useCallback(async () => {
     return new Promise((resolve, reject) => {
       handleAPICall(
         'POST',
         '/mumukshu/validate',
         null,
-        transformedData,
+        { ...transformedData, per_person: true },
         (res: any) => {
-          setMumukshuData((prev: any) => ({ ...prev, validationData: res.data }));
           resolve(res.data);
         },
         () => {},
@@ -295,18 +306,34 @@ const MumukshuAddons = () => {
     isError: isValidationDataError,
     error: validationDataError,
     data: validationData,
-    refetch: refetchValidation,
   } = useQuery({
-    queryKey: ['mumukshuValidations', user.cardno, JSON.stringify(mumukshuData)],
+    queryKey: ['mumukshuValidations', user.cardno, transformedData],
     queryFn: fetchValidation,
     retry: false,
-    enabled: !!user.cardno && Object.keys(mumukshuData).length > 0,
+    // Rooms can go at any moment, so never reuse an earlier answer.
+    staleTime: 0,
+    gcTime: 0,
+    enabled: edits.validate && !!user.cardno && Object.keys(mumukshuData).length > 0,
   });
 
-  // Force refetch validation when screen comes into focus and clean up addons
+  // Only the visible screen owns the current preview.
+  useFocusEffect(
+    useCallback(() => {
+      if (validationData && edits.validate) {
+        setMumukshuData((prev: any) => ({ ...prev, validationData }));
+      }
+    }, [validationData, edits.validate, setMumukshuData])
+  );
+
+  const [roomPickerKey, setRoomPickerKey] = useState(0);
+  // Keep the main booking when returning from review.
   useFocusEffect(
     useCallback(() => {
       if (user.cardno) {
+        if (!useBookingStore.getState().mumukshuData.room) {
+          setRoomPickerKey((key) => key + 1);
+          setAddonOpen((prev) => ({ ...prev, room: false }));
+        }
         // Clean up addon data when coming back from mumukshu booking confirmation
         // Only keep the main booking data based on the booking type
         setMumukshuData((prev: any) => {
@@ -332,12 +359,13 @@ const MumukshuAddons = () => {
           // Always remove food addon as it's never a main booking type
           delete cleanedData.food;
 
+          // The old answer was for the added room, which is gone now.
+          if (!isStayPrimary(cleanedData)) delete cleanedData.validationData;
+
           return cleanedData;
         });
-
-        refetchValidation();
       }
-    }, [user.cardno, refetchValidation, booking, setMumukshuData])
+    }, [user.cardno, booking, setMumukshuData])
   );
 
   // Form submission state
@@ -678,6 +706,9 @@ const MumukshuAddons = () => {
     router.back();
   }, [router]);
 
+  const { someoneRefused, continueWithoutRefused } = edits;
+  if (edits.emptyScreen) return edits.emptyScreen;
+
   return (
     <SafeAreaView className="h-full bg-white" edges={['right', 'top', 'left']}>
       <KeyboardAwareScrollView
@@ -687,7 +718,7 @@ const MumukshuAddons = () => {
         <PageHeader title="Booking Details" />
 
         {booking === types.ROOM_DETAILS_TYPE && (
-          <MumukshuRoomBookingDetails containerStyles="mt-2" />
+          <MumukshuRoomBookingDetails onRemove={edits.onRemove} containerStyles="mt-2" />
         )}
         {booking === types.ADHYAYAN_DETAILS_TYPE && (
           <MumukshuAdhyayanBookingDetails containerStyles="mt-2" />
@@ -699,7 +730,7 @@ const MumukshuAddons = () => {
           <MumukshuEventBookingDetails containerStyles="mt-2" />
         )}
         {booking === types.FLAT_DETAILS_TYPE && (
-          <MumukshuFlatBookingDetails containerStyles="mt-2" />
+          <MumukshuFlatBookingDetails onRemove={edits.onRemove} containerStyles="mt-2" />
         )}
 
         {booking === types.EVENT_DETAILS_TYPE ? (
@@ -712,12 +743,13 @@ const MumukshuAddons = () => {
           <View className="mt-4" />
         )}
 
-        <View className="w-full px-4">
+        <View className={`w-full px-4 ${someoneRefused ? 'hidden' : ''}`}>
           <Text className="mb-2 font-psemibold text-xl text-secondary">Add Ons</Text>
 
           {/* MUMUKSHU ROOM BOOKING COMPONENT */}
           {![types.ROOM_DETAILS_TYPE, types.FLAT_DETAILS_TYPE].includes(booking as string) && (
             <MumukshuRoomAddon
+              key={roomPickerKey}
               roomForm={roomForm}
               setRoomForm={setRoomForm}
               addRoomForm={addRoomForm}
@@ -775,9 +807,12 @@ const MumukshuAddons = () => {
       </KeyboardAwareScrollView>
 
       <ShadowBox className="w-full border-t border-gray-200 bg-white px-4 py-4">
+        {edits.undo}
         <CustomButton
-          text="Continue"
-          handlePress={handleSubmit}
+          text={someoneRefused ? edits.label : 'Continue'}
+          textStyles="shrink text-center !text-gray-900"
+          isDisabled={isValidationDataLoading}
+          handlePress={someoneRefused ? continueWithoutRefused : handleSubmit}
           containerStyles="min-h-[52px] mb-8"
           isLoading={isSubmitting}
         />
