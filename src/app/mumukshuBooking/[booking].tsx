@@ -310,6 +310,9 @@ const MumukshuAddons = () => {
     queryKey: ['mumukshuValidations', user.cardno, transformedData],
     queryFn: fetchValidation,
     retry: false,
+    // Rooms can go at any moment, so never reuse an earlier answer.
+    staleTime: 0,
+    gcTime: 0,
     enabled: edits.validate && !!user.cardno && Object.keys(mumukshuData).length > 0,
   });
 
