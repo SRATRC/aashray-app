@@ -260,8 +260,12 @@ const mumukshuBookingReview = () => {
         contentContainerStyle={{ paddingBottom: 20 }}>
         <PageHeader title="Review Booking" />
 
-        {mumukshuData.room && <MumukshuRoomBookingDetails onRemove={edits.onRemove} containerStyles={'mt-2'} />}
-        {mumukshuData.flat && <MumukshuFlatBookingDetails onRemove={edits.onRemove} containerStyles={'mt-2'} />}
+        {mumukshuData.room && (
+          <MumukshuRoomBookingDetails onRemove={edits.onRemove} containerStyles={'mt-2'} />
+        )}
+        {mumukshuData.flat && (
+          <MumukshuFlatBookingDetails onRemove={edits.onRemove} containerStyles={'mt-2'} />
+        )}
         <LongerStayReason
           validationData={validationData}
           value={extraStayReason}
@@ -553,7 +557,7 @@ const mumukshuBookingReview = () => {
         {someoneRefused ? (
           <CustomButton
             text={edits.label}
-            textStyles="shrink text-center !text-gray-900"
+            textStyles="shrink text-center"
             handlePress={continueWithoutRefused}
             containerStyles="mb-8 min-h-[52px]"
           />

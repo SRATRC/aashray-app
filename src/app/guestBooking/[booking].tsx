@@ -620,7 +620,7 @@ const GuestAddons = () => {
         {edits.undo}
         <CustomButton
           text={someoneRefused ? edits.label : 'Continue'}
-          textStyles="shrink text-center !text-gray-900"
+          textStyles="shrink text-center"
           isDisabled={isValidationDataLoading}
           handlePress={someoneRefused ? continueWithoutRefused : handleSubmit}
           containerStyles="min-h-[52px] mb-8"

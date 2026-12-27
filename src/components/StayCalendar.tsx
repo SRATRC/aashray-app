@@ -98,17 +98,22 @@ function StayDay({
       className="h-12 w-full items-center justify-center active:opacity-60">
       {inRange && (
         <View
-          className="absolute h-10 bg-amber-100"
-          style={{ left: day === start ? '50%' : 0, right: day === end ? '50%' : 0 }}
+          style={{
+            position: 'absolute',
+            height: 34,
+            left: day === start ? '50%' : 0,
+            right: day === end ? '50%' : 0,
+            backgroundColor: colors.orange,
+          }}
         />
       )}
       {endpoint && (
         <View
           style={{
             position: 'absolute',
-            width: 40,
-            height: 40,
-            borderRadius: 20,
+            width: 34,
+            height: 34,
+            borderRadius: 17,
             backgroundColor: colors.orange,
           }}
         />
@@ -116,7 +121,7 @@ function StayDay({
       <View className="h-10 w-10 items-center justify-center">
         <Text
           maxFontSizeMultiplier={1.35}
-          className={`text-base ${endpoint ? 'font-psemibold text-gray-900' : state === 'disabled' && !inRange ? 'font-pregular text-gray-300' : muted && !inRange ? 'font-pregular text-gray-400' : 'font-pmedium text-gray-800'}`}>
+          className={`text-base ${endpoint || inRange ? 'font-pmedium text-white' : state === 'disabled' ? 'font-pregular text-gray-300' : muted ? 'font-pregular text-gray-400' : 'font-pmedium text-gray-800'}`}>
           {date.day}
         </Text>
       </View>
