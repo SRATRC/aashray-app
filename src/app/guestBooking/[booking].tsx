@@ -13,6 +13,7 @@ import CustomButton from '@/src/components/CustomButton';
 import { alignAddon, isStayPrimary } from '@/src/utils/groupStays';
 import { useStayEdits } from '@/src/components/StayEdits';
 import PageHeader from '@/src/components/PageHeader';
+import AfterFirstPaint from '@/src/components/AfterFirstPaint';
 import GuestRoomBookingDetails from '@/src/components/booking details cards/GuestRoomBookingDetails';
 import GuestAdhyayanBookingDetails from '@/src/components/booking details cards/GuestAdhyayanBookingDetails';
 import GuestFlatBookingDetails from '@/src/components/booking details cards/GuestFlatBookingDetails';
@@ -69,8 +70,6 @@ const GuestAddons = () => {
   const setGuestData = useBookingStore((state) => state.setGuestData);
 
   const router = useRouter();
-
-  console.log('GUEST DATA: ', JSON.stringify(guestData));
 
   const [addonOpen, setAddonOpen] = useState({
     room: false,
@@ -517,6 +516,7 @@ const GuestAddons = () => {
     }
   }, [
     booking,
+    addonOpen,
     isRoomFormEmpty,
     isFoodFormEmpty,
     isAdhyayanFormEmpty,
@@ -571,48 +571,49 @@ const GuestAddons = () => {
 
         <View className={`w-full px-4 ${someoneRefused ? 'hidden' : ''}`}>
           <Text className="mb-2 font-psemibold text-xl text-secondary">Add Ons</Text>
+          <AfterFirstPaint>
+            {/* GUEST ROOM BOOKING COMPONENT */}
+            {![types.ROOM_DETAILS_TYPE, types.FLAT_DETAILS_TYPE].includes(booking) && (
+              <GuestRoomAddon
+                key={roomPickerKey}
+                roomForm={roomForm}
+                setRoomForm={setRoomForm}
+                addRoomForm={addRoomForm}
+                reomveRoomForm={removeRoomForm}
+                updateRoomForm={updateRoomForm}
+                INITIAL_ROOM_FORM={createInitialRoomForm()}
+                guest_dropdown={guest_dropdown}
+                isDatePickerVisible={isDatePickerVisible}
+                setDatePickerVisibility={toggleDatePicker}
+                onToggle={(isOpen) => toggleAddon('room', isOpen)}
+              />
+            )}
 
-          {/* GUEST ROOM BOOKING COMPONENT */}
-          {![types.ROOM_DETAILS_TYPE, types.FLAT_DETAILS_TYPE].includes(booking) && (
-            <GuestRoomAddon
-              key={roomPickerKey}
-              roomForm={roomForm}
-              setRoomForm={setRoomForm}
-              addRoomForm={addRoomForm}
-              reomveRoomForm={removeRoomForm}
-              updateRoomForm={updateRoomForm}
-              INITIAL_ROOM_FORM={createInitialRoomForm()}
+            {/* GUEST FOOD BOOKING COMPONENT */}
+            <GuestFoodAddon
+              foodForm={foodForm}
+              setFoodForm={setFoodForm}
+              addFoodForm={addFoodForm}
+              resetFoodForm={resetFoodForm}
+              reomveFoodForm={removeFoodForm}
+              updateFoodForm={updateFoodForm}
               guest_dropdown={guest_dropdown}
               isDatePickerVisible={isDatePickerVisible}
               setDatePickerVisibility={toggleDatePicker}
-              onToggle={(isOpen) => toggleAddon('room', isOpen)}
+              onToggle={(isOpen) => toggleAddon('food', isOpen)}
             />
-          )}
 
-          {/* GUEST FOOD BOOKING COMPONENT */}
-          <GuestFoodAddon
-            foodForm={foodForm}
-            setFoodForm={setFoodForm}
-            addFoodForm={addFoodForm}
-            resetFoodForm={resetFoodForm}
-            reomveFoodForm={removeFoodForm}
-            updateFoodForm={updateFoodForm}
-            guest_dropdown={guest_dropdown}
-            isDatePickerVisible={isDatePickerVisible}
-            setDatePickerVisibility={toggleDatePicker}
-            onToggle={(isOpen) => toggleAddon('food', isOpen)}
-          />
-
-          {/* GUEST ADHYAYAN BOOKING COMPONENT */}
-          {![types.ADHYAYAN_DETAILS_TYPE, types.EVENT_DETAILS_TYPE].includes(booking) && (
-            <GuestAdhyayanAddon
-              adhyayanForm={adhyayanForm}
-              setAdhyayanForm={setAdhyayanForm}
-              updateAdhyayanForm={updateAdhyayanForm}
-              INITIAL_ADHYAYAN_FORM={createInitialAdhyayanForm()}
-              guest_dropdown={guest_dropdown}
-            />
-          )}
+            {/* GUEST ADHYAYAN BOOKING COMPONENT */}
+            {![types.ADHYAYAN_DETAILS_TYPE, types.EVENT_DETAILS_TYPE].includes(booking) && (
+              <GuestAdhyayanAddon
+                adhyayanForm={adhyayanForm}
+                setAdhyayanForm={setAdhyayanForm}
+                updateAdhyayanForm={updateAdhyayanForm}
+                INITIAL_ADHYAYAN_FORM={createInitialAdhyayanForm()}
+                guest_dropdown={guest_dropdown}
+              />
+            )}
+          </AfterFirstPaint>
         </View>
       </KeyboardAwareScrollView>
 

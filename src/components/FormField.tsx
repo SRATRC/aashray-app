@@ -1,6 +1,7 @@
 import { View, Text, TextInput, TouchableOpacity, Image, Platform } from 'react-native';
 import React, { useState } from 'react';
 import { colors, icons } from '../constants';
+import { withStableHandlers } from '../utils/withStableHandlers';
 
 interface FormFieldProps {
   text: any;
@@ -178,4 +179,4 @@ const FormField: React.FC<FormFieldProps> = ({
   );
 };
 
-export default FormField;
+export default withStableHandlers(FormField);

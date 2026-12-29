@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, FlatList, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { withStableHandlers } from '../utils/withStableHandlers';
 
 interface CustomChipGroupProps {
   chips: string[];
@@ -20,13 +21,10 @@ const CustomChipGroup: React.FC<CustomChipGroupProps> = ({
 }) => {
   return (
     <View className={`mt-5 ${containerStyles}`}>
-      <FlatList
-        data={chips}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        keyExtractor={(_item, index) => index.toString()}
-        renderItem={({ item }) => (
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        {chips.map((item) => (
           <TouchableOpacity
+            key={item}
             className={`mr-2 rounded-[12px] px-6 py-3 ${
               selectedChip === item ? 'bg-secondary' : 'bg-gray-200'
             } ${chipContainerStyles}`}
@@ -39,10 +37,10 @@ const CustomChipGroup: React.FC<CustomChipGroupProps> = ({
               {item}
             </Text>
           </TouchableOpacity>
-        )}
-      />
+        ))}
+      </ScrollView>
     </View>
   );
 };
 
-export default CustomChipGroup;
+export default withStableHandlers(CustomChipGroup);

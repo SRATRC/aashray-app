@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useRef, useState, useMemo, useCallback } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { useAuthStore, useBookingStore } from '@/src/stores';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,6 +10,7 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { ShadowBox } from '@/src/components/ShadowBox';
 import CustomButton from '@/src/components/CustomButton';
 import PageHeader from '@/src/components/PageHeader';
+import AfterFirstPaint from '@/src/components/AfterFirstPaint';
 import RoomBookingDetails from '@/src/components/booking details cards/RoomBookingDetails';
 import TravelBookingDetails from '@/src/components/booking details cards/TravelBookingDetails';
 import AdhyayanBookingDetails from '@/src/components/booking details cards/AdhyayanBookingDetails';
@@ -231,14 +232,14 @@ const BookingDetails = () => {
     staleTime: 1000 * 10,
   });
 
-  const [cleanupTimeoutId, setCleanupTimeoutId] = useState<NodeJS.Timeout | null>(null);
+  const cleanupTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useFocusEffect(
     useCallback(() => {
       if (user?.cardno) {
         // Clear any existing timeout
-        if (cleanupTimeoutId) {
-          clearTimeout(cleanupTimeoutId);
+        if (cleanupTimeout.current) {
+          clearTimeout(cleanupTimeout.current);
         }
 
         // Debounce the cleanup operation
@@ -272,13 +273,13 @@ const BookingDetails = () => {
           }
         }, 100); // 100ms debounce
 
-        setCleanupTimeoutId(timeoutId);
+        cleanupTimeout.current = timeoutId;
       }
 
       // Cleanup function
       return () => {
-        if (cleanupTimeoutId) {
-          clearTimeout(cleanupTimeoutId);
+        if (cleanupTimeout.current) {
+          clearTimeout(cleanupTimeout.current);
         }
       };
     }, [user?.cardno, refetchValidation, booking, setMumukshuData, isValidating])
@@ -322,7 +323,7 @@ const BookingDetails = () => {
     setIsSubmitting(true);
     let hasValidationError = false;
 
-    try {
+    const submit = () => {
       // Validate forms in batch and transform to mumukshu format when saving
       const validations: any[] = [];
 
@@ -376,12 +377,15 @@ const BookingDetails = () => {
       if (!hasValidationError) {
         router.push('/booking/bookingReview');
       }
+    };
+
+    try {
+      submit();
     } catch (error) {
       console.error('Error during submission:', error);
       CustomAlert.alert('An error occurred. Please try again.');
-    } finally {
-      setIsSubmitting(false);
     }
+    setIsSubmitting(false);
   }, [
     isSubmitting,
     booking,
@@ -496,7 +500,7 @@ const BookingDetails = () => {
 
         <View className="w-full px-4">
           <Text className="mb-2 font-psemibold text-xl text-secondary">Add Ons</Text>
-          {renderAddons()}
+          <AfterFirstPaint>{renderAddons()}</AfterFirstPaint>
         </View>
       </KeyboardAwareScrollView>
 

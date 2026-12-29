@@ -155,9 +155,8 @@ const RoomBookingCancellation: React.FC = () => {
       await refetch();
     } catch (error) {
       console.error('Error refreshing data:', error);
-    } finally {
-      setIsRefreshing(false);
     }
+    setIsRefreshing(false);
   };
 
   const renderItem: ListRenderItem<any> = ({ item }) => (

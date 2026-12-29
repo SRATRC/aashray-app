@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '@/src/stores';
+import AfterFirstPaint from '@/src/components/AfterFirstPaint';
 import PageHeader from '@/src/components/PageHeader';
 import handleAPICall from '@/src/utils/HandleApiCall';
 import ProfileForm, { ProfileFormData } from '@/src/components/ProfileForm';
@@ -64,13 +65,15 @@ const ProfileDetails = () => {
         keyboardShouldPersistTaps="handled">
         <PageHeader title="Profile Details" />
         <View className="mb-8 w-full px-4">
-          <ProfileForm
-            initialData={initialFormData}
-            onSubmit={handleSubmit}
-            submitButtonText="Update Profile"
-            isSubmitting={isSubmitting}
-            showSectionHeaders={false}
-          />
+          <AfterFirstPaint>
+            <ProfileForm
+              initialData={initialFormData}
+              onSubmit={handleSubmit}
+              submitButtonText="Update Profile"
+              isSubmitting={isSubmitting}
+              showSectionHeaders={false}
+            />
+          </AfterFirstPaint>
         </View>
       </KeyboardAwareScrollView>
     </SafeAreaView>

@@ -39,6 +39,7 @@ export default function FoodBookingCancellation() {
   const { user } = useAuthStore();
   const queryClient = useQueryClient();
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [activeFilter, setActiveFilter] = useState<any>(null);
   const tabBarPadding = useTabBarPadding();
   const tabBarHeight = useBottomTabOverflow();
 
@@ -64,7 +65,6 @@ export default function FoodBookingCancellation() {
     setActiveFilter(filterType);
     sheetRef.current?.present();
   }, []);
-  const [activeFilter, setActiveFilter] = useState<any>(null);
 
   const canCancelMeal = (mealDate: string) => {
     const now = moment();
@@ -189,9 +189,8 @@ export default function FoodBookingCancellation() {
       await refetch();
     } catch (error) {
       console.error('Error refreshing data:', error);
-    } finally {
-      setIsRefreshing(false);
     }
+    setIsRefreshing(false);
   };
 
   const handleSelectAll = () => {

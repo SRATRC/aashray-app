@@ -88,7 +88,7 @@ interface ValidationData {
   totalCharge: number;
 }
 
-const mumukshuBookingReview = () => {
+const MumukshuBookingReview = () => {
   const screenSettled = useScreenSettled();
   const router = useRouter();
 
@@ -571,7 +571,7 @@ const mumukshuBookingReview = () => {
                   const onSuccess = (data: any) => {
                     if (data.order?.amount == 0) router.replace('/bookingConfirmation');
                     else {
-                      var options = {
+                      const options = {
                         key: `${process.env.EXPO_PUBLIC_RAZORPAY_KEY_ID}`,
                         name: 'Vitraag Vigyaan Aashray',
                         image: 'https://vitraagvigyaan.org/img/logo.png',
@@ -784,4 +784,4 @@ const mumukshuBookingReview = () => {
   );
 };
 
-export default mumukshuBookingReview;
+export default MumukshuBookingReview;

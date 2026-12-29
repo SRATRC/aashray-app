@@ -30,6 +30,7 @@ import {
   useKeyboardController,
 } from 'react-native-keyboard-controller';
 import { colors } from '../constants';
+import { withStableHandlers } from '../utils/withStableHandlers';
 import { Ionicons, AntDesign } from '@expo/vector-icons';
 // @ts-ignore
 import debounce from 'lodash/debounce';
@@ -200,10 +201,36 @@ export interface CustomSelectBottomSheetRef {
   close: () => void;
 }
 
-const CustomSelectBottomSheet = forwardRef<
-  CustomSelectBottomSheetRef,
-  CustomSelectBottomSheetProps
->(
+interface OptionsSheetProps extends Omit<CustomSelectBottomSheetProps, 'style' | 'className'> {
+  onClosed: () => void;
+}
+
+// Only a sheet with a search box can bring up the keyboard.
+const SheetFrame = ({
+  avoidKeyboard,
+  children,
+}: {
+  avoidKeyboard: boolean;
+  children: React.ReactNode;
+}) =>
+  avoidKeyboard ? (
+    <KeyboardProvider>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ flex: 1 }}>
+        {children}
+      </KeyboardAvoidingView>
+    </KeyboardProvider>
+  ) : (
+    <View style={{ flex: 1 }}>{children}</View>
+  );
+
+// Above this many options the sheet draws only the rows in view.
+const LONG_LIST = 30;
+
+// Mounted only while open. A form can hold a dozen dropdowns, so a closed one stays just a label and
+// a button.
+const OptionsSheet = forwardRef<{ close: () => void }, OptionsSheetProps>(
   (
     {
       options,
@@ -211,13 +238,9 @@ const CustomSelectBottomSheet = forwardRef<
       selectedValues = [],
       onValueChange,
       onValuesChange,
-      placeholder = 'Select an option',
       label,
       multiSelect = false,
       confirmButtonText = 'Confirm',
-      maxSelectedDisplay = 2,
-      style,
-      className = '',
       saveKeyInsteadOfValue = true,
       isLoading = false,
       loadingText = 'Loading options...',
@@ -225,22 +248,25 @@ const CustomSelectBottomSheet = forwardRef<
       searchable = false,
       searchPlaceholder = 'Search...',
       noResultsText = 'No matching options found',
+      onClosed,
     },
     ref
   ) => {
-    const [modalVisible, setModalVisible] = useState<boolean>(false);
     const [searchQuery, setSearchQuery] = useState<string>('');
-    const [filteredOptions, setFilteredOptions] = useState<Option[]>([]);
-    const [tempSelectedValues, setTempSelectedValues] = useState<Array<string | number>>([]);
+    const [filteredOptions, setFilteredOptions] = useState<Option[]>(options || []);
+    const [tempSelectedValues, setTempSelectedValues] = useState<(string | number)[]>(() =>
+      multiSelect ? [...selectedValues] : []
+    );
     const [isSearching, setIsSearching] = useState<boolean>(false);
-    const [isKeyboardVisible, setIsKeyboardVisible] = useState<boolean>(false);
-    const slideAnim = useRef(new Animated.Value(height)).current;
+    const [isKeyboardVisible, setIsKeyboardVisible] = useState<boolean>(() =>
+      KeyboardController.isVisible()
+    );
+    const [slideAnim] = useState(() => new Animated.Value(height));
     const searchInputRef = useRef<TextInput | null>(null);
     const flashListRef = useRef(null);
 
-    // Use keyboard controller hooks
     const { setEnabled } = useKeyboardController();
-    const { height: keyboardHeight, progress } = useKeyboardAnimation();
+    const { progress } = useKeyboardAnimation();
 
     // Track keyboard visibility
     useEffect(() => {
@@ -252,6 +278,15 @@ const CustomSelectBottomSheet = forwardRef<
       };
     }, [progress]);
 
+    useEffect(() => {
+      setEnabled(false);
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 300,
+        useNativeDriver: true,
+      }).start();
+    }, [slideAnim, setEnabled]);
+
     // Update filtered options when options change
     useEffect(() => {
       if (options) {
@@ -260,22 +295,23 @@ const CustomSelectBottomSheet = forwardRef<
     }, [options]);
 
     // Use debounce for search to avoid performance issues with large lists
-    const debouncedSearch = useCallback(
-      debounce((query: string) => {
-        if (!options) return;
+    const debouncedSearch = useMemo(
+      () =>
+        debounce((query: string) => {
+          if (!options) return;
 
-        setIsSearching(true);
-        if (!query.trim()) {
-          setFilteredOptions(options);
-        } else {
-          const lowerQuery = query.toLowerCase().trim();
-          const filtered = options.filter((opt) =>
-            opt.value.toString().toLowerCase().includes(lowerQuery)
-          );
-          setFilteredOptions(filtered);
-        }
-        setIsSearching(false);
-      }, 300),
+          setIsSearching(true);
+          if (!query.trim()) {
+            setFilteredOptions(options);
+          } else {
+            const lowerQuery = query.toLowerCase().trim();
+            const filtered = options.filter((opt) =>
+              opt.value.toString().toLowerCase().includes(lowerQuery)
+            );
+            setFilteredOptions(filtered);
+          }
+          setIsSearching(false);
+        }, 300),
       [options]
     );
 
@@ -292,118 +328,6 @@ const CustomSelectBottomSheet = forwardRef<
       setSearchQuery(text);
     }, []);
 
-    const isValueSelected = useCallback((value: string | number | null | undefined): boolean => {
-      // Check if not null and not undefined
-      if (value === null || value === undefined) return false;
-      // Also exclude empty strings
-      if (typeof value === 'string' && value.trim() === '') return false;
-      // All other values are valid (including 0)
-      return true;
-    }, []);
-
-    const hasInvalidSelection = useCallback((): boolean => {
-      if (!options || options.length === 0 || isLoading) return false;
-
-      if (multiSelect) {
-        // Check if any selected value doesn't exist in options
-        return selectedValues.some(
-          (val) => !options.find((o) => (saveKeyInsteadOfValue ? o.key === val : o.value === val))
-        );
-      } else {
-        // Check if selectedValue exists but doesn't match any option
-        if (!isValueSelected(selectedValue)) return false;
-        return !options.find((o) =>
-          saveKeyInsteadOfValue ? o.key === selectedValue : o.value === selectedValue
-        );
-      }
-    }, [
-      options,
-      isLoading,
-      multiSelect,
-      selectedValues,
-      selectedValue,
-      saveKeyInsteadOfValue,
-      isValueSelected,
-    ]);
-
-    const getDisplayText = useCallback((): string => {
-      if (isLoading) return loadingText;
-      if (!options || options.length === 0) return 'No options available';
-
-      if (multiSelect) {
-        if (selectedValues.length === 0) return placeholder;
-
-        const validValues = selectedValues.filter((val) =>
-          options.find((o) => (saveKeyInsteadOfValue ? o.key === val : o.value === val))
-        );
-
-        if (validValues.length === 0) {
-          return 'Invalid selection - tap to update';
-        }
-
-        if (validValues.length === 1) {
-          const option = options.find((opt) =>
-            saveKeyInsteadOfValue ? opt.key === validValues[0] : opt.value === validValues[0]
-          );
-          return option ? option.value : placeholder;
-        }
-
-        if (validValues.length > maxSelectedDisplay) {
-          return `${validValues.length} items selected`;
-        }
-
-        return validValues
-          .map((val) => {
-            const opt = options.find((o) =>
-              saveKeyInsteadOfValue ? o.key === val : o.value === val
-            );
-            return opt ? opt.value : '';
-          })
-          .filter((v) => v !== '')
-          .join(', ');
-      } else {
-        if (isValueSelected(selectedValue)) {
-          const selectedOption = options.find((o) =>
-            saveKeyInsteadOfValue ? o.key === selectedValue : o.value === selectedValue
-          );
-          if (!selectedOption) {
-            return 'Invalid selection - tap to update';
-          }
-          return selectedOption.value;
-        }
-        return placeholder;
-      }
-    }, [
-      isLoading,
-      loadingText,
-      options,
-      multiSelect,
-      selectedValues,
-      placeholder,
-      maxSelectedDisplay,
-      saveKeyInsteadOfValue,
-      selectedValue,
-      isValueSelected,
-    ]);
-
-    const openBottomSheet = useCallback(() => {
-      if ((options && options.length > 0) || isLoading) {
-        setSearchQuery('');
-        setFilteredOptions(options || []);
-
-        setEnabled(false);
-
-        setModalVisible(true);
-        if (multiSelect) setTempSelectedValues([...selectedValues]);
-
-        Animated.timing(slideAnim, {
-          toValue: 0,
-          duration: 300,
-          useNativeDriver: true,
-        }).start();
-      }
-    }, [options, isLoading, multiSelect, selectedValues, slideAnim, setEnabled]);
-
     const closeBottomSheet = useCallback(() => {
       // Use keyboard controller's static dismiss method
       KeyboardController.dismiss();
@@ -412,15 +336,12 @@ const CustomSelectBottomSheet = forwardRef<
         duration: 300,
         useNativeDriver: true,
       }).start(() => {
-        setModalVisible(false);
         setEnabled(true);
+        onClosed();
       });
-    }, [slideAnim, height, setEnabled]);
+    }, [slideAnim, setEnabled, onClosed]);
 
-    useImperativeHandle(ref, () => ({
-      open: openBottomSheet,
-      close: closeBottomSheet,
-    }));
+    useImperativeHandle(ref, () => ({ close: closeBottomSheet }));
 
     // Improved handleSelect to ensure instant visual feedback
     const handleSelect = useCallback(
@@ -637,193 +558,333 @@ const CustomSelectBottomSheet = forwardRef<
     const keyExtractor = useCallback((item: Option) => item.key.toString(), []);
 
     return (
-      <View className={`w-full ${className}`} style={style}>
-        {label && <Text className="font-pmedium text-base text-gray-600">{label}</Text>}
-
-        <TouchableOpacity
-          className="flex-row items-center justify-between rounded-xl bg-gray-100 p-4"
-          onPress={openBottomSheet}
-          activeOpacity={0.7}
-          disabled={!isLoading && (!options || options.length === 0)}
-          style={{
-            minHeight: 60,
-            borderWidth: hasInvalidSelection() ? 1 : 0,
-            borderColor: hasInvalidSelection() ? '#EF4444' : 'transparent',
-            opacity: !isLoading && (!options || options.length === 0) ? 0.6 : 1,
-          }}>
-          <View className="mr-2 flex-1 flex-row items-center">
-            {hasInvalidSelection() && (
-              <AntDesign
-                name="exclamation-circle"
-                size={16}
-                color="#EF4444"
-                style={{ marginRight: 6 }}
-              />
-            )}
-            <Text
-              className={`flex-1 font-pmedium text-base`}
-              style={{
-                color: hasInvalidSelection()
-                  ? '#EF4444'
-                  : isLoading ||
-                      (multiSelect ? selectedValues.length === 0 : !isValueSelected(selectedValue))
-                    ? colors.gray_400
-                    : colors.black_100,
-              }}
-              numberOfLines={1}>
-              {getDisplayText()}
-            </Text>
-          </View>
-          {isLoading ? (
-            <ActivityIndicator size="small" color={colors.gray_400} />
-          ) : (
-            <AntDesign
-              name="down"
-              size={16}
-              color={hasInvalidSelection() ? '#EF4444' : colors.gray_400}
+      <Modal
+        visible
+        transparent={true}
+        animationType="none"
+        statusBarTranslucent={true}
+        onRequestClose={closeBottomSheet}>
+        <SheetFrame avoidKeyboard={searchable}>
+          <View className="flex-1 justify-end bg-black/50">
+            <Pressable
+              onPress={closeBottomSheet}
+              style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
             />
-          )}
-        </TouchableOpacity>
+            <Animated.View
+              className="overflow-hidden rounded-t-3xl bg-white"
+              style={[
+                {
+                  transform: [{ translateY: slideAnim }],
+                  shadowColor: '#000',
+                  shadowOffset: { width: 0, height: -3 },
+                  shadowOpacity: 0.1,
+                  shadowRadius: 5,
+                  elevation: 10,
+                },
+                // Apply keyboard offset as a separate style
+                isKeyboardVisible && {
+                  marginBottom: 20, // Static margin when keyboard is visible
+                },
+              ]}>
+              {/* Pull indicator */}
+              <View className="items-center pb-3 pt-2">
+                <View className="h-1.5 w-16 rounded-full bg-gray-300" />
+              </View>
 
-        <Modal
-          visible={modalVisible}
-          transparent={true}
-          animationType="none"
-          statusBarTranslucent={true}
-          onRequestClose={closeBottomSheet}>
-          <KeyboardProvider>
-            <KeyboardAvoidingView
-              behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-              style={{ flex: 1 }}>
-              <View className="flex-1 justify-end bg-black/50">
-                <Pressable
+              {/* Header */}
+              <View className="flex-row items-center justify-between border-b border-gray-200 px-4 pb-4">
+                <Text
+                  style={{
+                    fontSize: 18,
+                    fontFamily: 'Poppins-SemiBold',
+                    color: colors.black_100,
+                  }}>
+                  {label || (multiSelect ? 'Select options' : 'Select an option')}
+                </Text>
+                <TouchableOpacity
+                  className="h-8 w-8 items-center justify-center rounded-full bg-gray-100"
                   onPress={closeBottomSheet}
-                  style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-                />
-                <Animated.View
-                  className="overflow-hidden rounded-t-3xl bg-white"
-                  style={[
-                    {
-                      transform: [{ translateY: slideAnim }],
-                      shadowColor: '#000',
-                      shadowOffset: { width: 0, height: -3 },
-                      shadowOpacity: 0.1,
-                      shadowRadius: 5,
-                      elevation: 10,
-                    },
-                    // Apply keyboard offset as a separate style
-                    isKeyboardVisible && {
-                      marginBottom: 20, // Static margin when keyboard is visible
-                    },
-                  ]}>
-                  {/* Pull indicator */}
-                  <View className="items-center pb-3 pt-2">
-                    <View className="h-1.5 w-16 rounded-full bg-gray-300" />
-                  </View>
+                  hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}>
+                  <AntDesign name="close" size={18} color={colors.gray_400} />
+                </TouchableOpacity>
+              </View>
 
-                  {/* Header */}
-                  <View className="flex-row items-center justify-between border-b border-gray-200 px-4 pb-4">
+              {/* Selected chips for multi-select */}
+              {SelectedChips}
+
+              {/* Search bar */}
+              {searchable && (
+                <View className="border-t border-gray-200 px-4 py-3">
+                  <SearchInputComponent
+                    inputRef={searchInputRef}
+                    value={searchQuery}
+                    onChangeText={handleSearchChange}
+                    placeholder={searchPlaceholder}
+                    placeholderTextColor={colors.gray_400}
+                  />
+                </View>
+              )}
+
+              {/* Loading indicator or empty state */}
+              {EmptyContent}
+
+              {/* Options list - Only show if we have options and are not loading */}
+              {!isLoading &&
+                !isSearching &&
+                options &&
+                options.length > 0 &&
+                filteredOptions.length > 0 && (
+                  <View
+                    style={{
+                      height: isKeyboardVisible
+                        ? Math.min(height * 0.25, filteredOptions.length * 60)
+                        : Math.min(height * 0.4, filteredOptions.length * 60),
+                    }}>
+                    {filteredOptions.length > LONG_LIST ? (
+                      <FlashList
+                        ref={flashListRef}
+                        data={filteredOptions}
+                        renderItem={renderItem}
+                        keyExtractor={keyExtractor}
+                        showsVerticalScrollIndicator={false}
+                        contentContainerStyle={{
+                          paddingHorizontal: 8,
+                          paddingVertical: 8,
+                        }}
+                        keyboardShouldPersistTaps="handled"
+                        keyboardDismissMode="on-drag"
+                        initialScrollIndex={0}
+                        onEndReachedThreshold={0.5}
+                        removeClippedSubviews={true}
+                        extraData={[tempSelectedValues, selectedValue]} // Add this to ensure list updates when selection changes
+                      />
+                    ) : (
+                      <ScrollView
+                        showsVerticalScrollIndicator={false}
+                        contentContainerStyle={{ paddingHorizontal: 8, paddingVertical: 8 }}
+                        keyboardShouldPersistTaps="handled"
+                        keyboardDismissMode="on-drag">
+                        {filteredOptions.map((item) => (
+                          <React.Fragment key={keyExtractor(item)}>
+                            {renderItem({ item })}
+                          </React.Fragment>
+                        ))}
+                      </ScrollView>
+                    )}
+                  </View>
+                )}
+
+              {/* Confirm button for multi-select - Only show if not loading and have options */}
+              {multiSelect && !isLoading && options && options.length > 0 && (
+                <View className="border-t border-gray-200 px-4 py-3">
+                  <TouchableOpacity
+                    style={{
+                      backgroundColor: colors.orange,
+                      borderRadius: 12,
+                      padding: 12,
+                      alignItems: 'center',
+                    }}
+                    onPress={confirmMultiSelection}
+                    activeOpacity={0.8}>
                     <Text
                       style={{
-                        fontSize: 18,
-                        fontFamily: 'Poppins-SemiBold',
-                        color: colors.black_100,
+                        fontFamily: 'Poppins-Medium',
+                        fontSize: 16,
+                        color: 'white',
                       }}>
-                      {label || (multiSelect ? 'Select options' : 'Select an option')}
+                      {confirmButtonText} ({tempSelectedValues.length})
                     </Text>
-                    <TouchableOpacity
-                      className="h-8 w-8 items-center justify-center rounded-full bg-gray-100"
-                      onPress={closeBottomSheet}
-                      hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}>
-                      <AntDesign name="close" size={18} color={colors.gray_400} />
-                    </TouchableOpacity>
-                  </View>
+                  </TouchableOpacity>
+                </View>
+              )}
 
-                  {/* Selected chips for multi-select */}
-                  {SelectedChips}
-
-                  {/* Search bar */}
-                  {searchable && (
-                    <View className="border-t border-gray-200 px-4 py-3">
-                      <SearchInputComponent
-                        inputRef={searchInputRef}
-                        value={searchQuery}
-                        onChangeText={handleSearchChange}
-                        placeholder={searchPlaceholder}
-                        placeholderTextColor={colors.gray_400}
-                      />
-                    </View>
-                  )}
-
-                  {/* Loading indicator or empty state */}
-                  {EmptyContent}
-
-                  {/* Options list - Only show if we have options and are not loading */}
-                  {!isLoading &&
-                    !isSearching &&
-                    options &&
-                    options.length > 0 &&
-                    filteredOptions.length > 0 && (
-                      <View
-                        style={{
-                          height: isKeyboardVisible
-                            ? Math.min(height * 0.25, filteredOptions.length * 60)
-                            : Math.min(height * 0.4, filteredOptions.length * 60),
-                        }}>
-                        <FlashList
-                          ref={flashListRef}
-                          data={filteredOptions}
-                          renderItem={renderItem}
-                          keyExtractor={keyExtractor}
-                          showsVerticalScrollIndicator={false}
-                          contentContainerStyle={{
-                            paddingHorizontal: 8,
-                            paddingVertical: 8,
-                          }}
-                          keyboardShouldPersistTaps="handled"
-                          keyboardDismissMode="on-drag"
-                          initialScrollIndex={0}
-                          onEndReachedThreshold={0.5}
-                          removeClippedSubviews={true}
-                          extraData={[tempSelectedValues, selectedValue]} // Add this to ensure list updates when selection changes
-                        />
-                      </View>
-                    )}
-
-                  {/* Confirm button for multi-select - Only show if not loading and have options */}
-                  {multiSelect && !isLoading && options && options.length > 0 && (
-                    <View className="border-t border-gray-200 px-4 py-3">
-                      <TouchableOpacity
-                        style={{
-                          backgroundColor: colors.orange,
-                          borderRadius: 12,
-                          padding: 12,
-                          alignItems: 'center',
-                        }}
-                        onPress={confirmMultiSelection}
-                        activeOpacity={0.8}>
-                        <Text
-                          style={{
-                            fontFamily: 'Poppins-Medium',
-                            fontSize: 16,
-                            color: 'white',
-                          }}>
-                          {confirmButtonText} ({tempSelectedValues.length})
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-                  )}
-
-                  {/* Safe area padding at bottom */}
-                  <View className="h-8" />
-                </Animated.View>
-              </View>
-            </KeyboardAvoidingView>
-          </KeyboardProvider>
-        </Modal>
-      </View>
+              {/* Safe area padding at bottom */}
+              <View className="h-8" />
+            </Animated.View>
+          </View>
+        </SheetFrame>
+      </Modal>
     );
   }
 );
 
-export default CustomSelectBottomSheet;
+const CustomSelectBottomSheet = forwardRef<
+  CustomSelectBottomSheetRef,
+  CustomSelectBottomSheetProps
+>((props, ref) => {
+  const {
+    options,
+    selectedValue,
+    selectedValues = [],
+    placeholder = 'Select an option',
+    label,
+    multiSelect = false,
+    maxSelectedDisplay = 2,
+    style,
+    className = '',
+    saveKeyInsteadOfValue = true,
+    isLoading = false,
+    loadingText = 'Loading options...',
+  } = props;
+  const [modalVisible, setModalVisible] = useState<boolean>(false);
+  const sheetRef = useRef<{ close: () => void }>(null);
+
+  const isValueSelected = useCallback((value: string | number | null | undefined): boolean => {
+    // Check if not null and not undefined
+    if (value === null || value === undefined) return false;
+    // Also exclude empty strings
+    if (typeof value === 'string' && value.trim() === '') return false;
+    // All other values are valid (including 0)
+    return true;
+  }, []);
+
+  const hasInvalidSelection = useCallback((): boolean => {
+    if (!options || options.length === 0 || isLoading) return false;
+
+    if (multiSelect) {
+      // Check if any selected value doesn't exist in options
+      return selectedValues.some(
+        (val) => !options.find((o) => (saveKeyInsteadOfValue ? o.key === val : o.value === val))
+      );
+    } else {
+      // Check if selectedValue exists but doesn't match any option
+      if (!isValueSelected(selectedValue)) return false;
+      return !options.find((o) =>
+        saveKeyInsteadOfValue ? o.key === selectedValue : o.value === selectedValue
+      );
+    }
+  }, [
+    options,
+    isLoading,
+    multiSelect,
+    selectedValues,
+    selectedValue,
+    saveKeyInsteadOfValue,
+    isValueSelected,
+  ]);
+
+  const getDisplayText = useCallback((): string => {
+    if (isLoading) return loadingText;
+    if (!options || options.length === 0) return 'No options available';
+
+    if (multiSelect) {
+      if (selectedValues.length === 0) return placeholder;
+
+      const validValues = selectedValues.filter((val) =>
+        options.find((o) => (saveKeyInsteadOfValue ? o.key === val : o.value === val))
+      );
+
+      if (validValues.length === 0) {
+        return 'Invalid selection - tap to update';
+      }
+
+      if (validValues.length === 1) {
+        const option = options.find((opt) =>
+          saveKeyInsteadOfValue ? opt.key === validValues[0] : opt.value === validValues[0]
+        );
+        return option ? option.value : placeholder;
+      }
+
+      if (validValues.length > maxSelectedDisplay) {
+        return `${validValues.length} items selected`;
+      }
+
+      return validValues
+        .map((val) => {
+          const opt = options.find((o) =>
+            saveKeyInsteadOfValue ? o.key === val : o.value === val
+          );
+          return opt ? opt.value : '';
+        })
+        .filter((v) => v !== '')
+        .join(', ');
+    } else {
+      if (isValueSelected(selectedValue)) {
+        const selectedOption = options.find((o) =>
+          saveKeyInsteadOfValue ? o.key === selectedValue : o.value === selectedValue
+        );
+        if (!selectedOption) {
+          return 'Invalid selection - tap to update';
+        }
+        return selectedOption.value;
+      }
+      return placeholder;
+    }
+  }, [
+    isLoading,
+    loadingText,
+    options,
+    multiSelect,
+    selectedValues,
+    placeholder,
+    maxSelectedDisplay,
+    saveKeyInsteadOfValue,
+    selectedValue,
+    isValueSelected,
+  ]);
+
+  const openBottomSheet = () => {
+    if ((options && options.length > 0) || isLoading) setModalVisible(true);
+  };
+  const handleClosed = useCallback(() => setModalVisible(false), []);
+
+  useImperativeHandle(ref, () => ({
+    open: openBottomSheet,
+    close: () => sheetRef.current?.close(),
+  }));
+
+  return (
+    <View className={`w-full ${className}`} style={style}>
+      {label && <Text className="font-pmedium text-base text-gray-600">{label}</Text>}
+
+      <TouchableOpacity
+        className="flex-row items-center justify-between rounded-xl bg-gray-100 p-4"
+        onPress={openBottomSheet}
+        activeOpacity={0.7}
+        disabled={!isLoading && (!options || options.length === 0)}
+        style={{
+          minHeight: 60,
+          borderWidth: hasInvalidSelection() ? 1 : 0,
+          borderColor: hasInvalidSelection() ? '#EF4444' : 'transparent',
+          opacity: !isLoading && (!options || options.length === 0) ? 0.6 : 1,
+        }}>
+        <View className="mr-2 flex-1 flex-row items-center">
+          {hasInvalidSelection() && (
+            <AntDesign
+              name="exclamation-circle"
+              size={16}
+              color="#EF4444"
+              style={{ marginRight: 6 }}
+            />
+          )}
+          <Text
+            className={`flex-1 font-pmedium text-base`}
+            style={{
+              color: hasInvalidSelection()
+                ? '#EF4444'
+                : isLoading ||
+                    (multiSelect ? selectedValues.length === 0 : !isValueSelected(selectedValue))
+                  ? colors.gray_400
+                  : colors.black_100,
+            }}
+            numberOfLines={1}>
+            {getDisplayText()}
+          </Text>
+        </View>
+        {isLoading ? (
+          <ActivityIndicator size="small" color={colors.gray_400} />
+        ) : (
+          <AntDesign
+            name="down"
+            size={16}
+            color={hasInvalidSelection() ? '#EF4444' : colors.gray_400}
+          />
+        )}
+      </TouchableOpacity>
+
+      {modalVisible && <OptionsSheet ref={sheetRef} {...props} onClosed={handleClosed} />}
+    </View>
+  );
+});
+
+export default withStableHandlers(CustomSelectBottomSheet) as typeof CustomSelectBottomSheet;

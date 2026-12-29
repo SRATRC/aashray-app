@@ -4,7 +4,6 @@ import { useRouter } from 'expo-router';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useAuthStore } from '@/src/stores';
 import { colors, dropdowns, status } from '@/src/constants';
-import { FontAwesome } from '@expo/vector-icons';
 import { prepareMumukshuRequestBody } from '@/src/utils/preparingRequestBody';
 import { useTabBarPadding } from '@/src/hooks/useTabBarPadding';
 import handleAPICall from '@/src/utils/HandleApiCall';
@@ -24,16 +23,15 @@ import * as Haptics from 'expo-haptics';
 import CustomAlert from '../CustomAlert';
 import Callout from '../Callout';
 
-let CHIPS = ['Self', 'Guest', 'Mumukshus'];
+const ALL_CHIPS = ['Self', 'Guest', 'Mumukshus'];
+const GUEST_CHIPS = ['Self'];
 
 const FoodBooking = () => {
   const { user } = useAuthStore();
   const router: any = useRouter();
   const tabBarPadding = useTabBarPadding();
 
-  if (user.res_status == status.STATUS_GUEST) {
-    CHIPS = ['Self'];
-  }
+  const CHIPS = user.res_status == status.STATUS_GUEST ? GUEST_CHIPS : ALL_CHIPS;
 
   const [foodForm, setFoodForm] = useState({
     startDay: '',
@@ -42,7 +40,6 @@ const FoodBooking = () => {
     spicy: 1,
     hightea: 'NONE',
   });
-
   const [guestForm, setGuestForm] = useState({
     startDay: '',
     endDay: '',
@@ -58,27 +55,24 @@ const FoodBooking = () => {
       },
     ],
   });
-
   const [isSubmitting, setIsSubmitting] = useState(false);
-
   const [modalVisible, setModalVisible] = useState(false);
   const [modalMessage, setModalMessage] = useState('');
-
-  const BookingNote = () => (
-    // <View className="mb-2 flex-row items-start gap-x-3 rounded-lg border border-amber-300 bg-amber-50 p-3">
-    //   <FontAwesome name="info-circle" size={16} color="#b45309" style={{ alignSelf: 'center' }} />
-    //   <Text className="flex-1 font-pregular text-sm text-amber-800">
-
-    //   </Text>
-    // </View>
-
-    <Callout
-      variant="warning"
-      message="Bookings must be made before 11 AM of the previous day for upcoming meals."
-    />
-  );
-
   const [selectedChip, setSelectedChip] = useState('Self');
+  const [mumukshuForm, setMumukshuForm] = useState({
+    startDay: '',
+    endDay: '',
+    mumukshus: [
+      {
+        cardno: '',
+        mobno: '',
+        meals: ['breakfast', 'lunch', 'dinner'],
+        spicy: 1,
+        hightea: 'NONE',
+      },
+    ],
+  });
+
   const handleChipClick = (chip: any) => {
     setSelectedChip(chip);
   };
@@ -122,8 +116,6 @@ const FoodBooking = () => {
   };
 
   const isGuestFormValid = () => {
-    if (!guestForm.endDay) guestForm.endDay = guestForm.startDay;
-
     return (
       guestForm.startDay &&
       guestForm.guests.every((guest: any) => {
@@ -137,20 +129,6 @@ const FoodBooking = () => {
       })
     );
   };
-
-  const [mumukshuForm, setMumukshuForm] = useState({
-    startDay: '',
-    endDay: '',
-    mumukshus: [
-      {
-        cardno: '',
-        mobno: '',
-        meals: ['breakfast', 'lunch', 'dinner'],
-        spicy: 1,
-        hightea: 'NONE',
-      },
-    ],
-  });
 
   const addMumukshuForm = () => {
     setMumukshuForm((prev) => ({
@@ -213,7 +191,10 @@ const FoodBooking = () => {
         showsVerticalScrollIndicator={false}
         alwaysBounceVertical={false}
         keyboardShouldPersistTaps="handled">
-        <BookingNote />
+        <Callout
+          variant="warning"
+          message="Bookings must be made before 11 AM of the previous day for upcoming meals."
+        />
         <CustomCalender
           type={'period'}
           startDay={foodForm.startDay}
@@ -416,6 +397,7 @@ const FoodBooking = () => {
 
                     const transformedData = transformGuestData({
                       ...guestForm,
+                      endDay: guestForm.endDay || guestForm.startDay,
                       guests: updatedGuests,
                     });
 
@@ -434,7 +416,7 @@ const FoodBooking = () => {
                         if (data.data.amount == 0) {
                           router.replace('/bookingConfirmation');
                         } else {
-                          var options = {
+                          const options = {
                             key: `${process.env.EXPO_PUBLIC_RAZORPAY_KEY_ID}`,
                             name: 'Vitraag Vigyaan',
                             image: 'https://vitraagvigyaan.org/img/logo.png',

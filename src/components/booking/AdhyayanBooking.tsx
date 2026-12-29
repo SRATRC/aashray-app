@@ -29,7 +29,8 @@ import CustomEmptyMessage from '../CustomEmptyMessage';
 import CustomAlert from '../CustomAlert';
 import moment from 'moment';
 
-let CHIPS = ['Self', 'Guest', 'Mumukshus'];
+const ALL_CHIPS = ['Self', 'Guest', 'Mumukshus'];
+const GUEST_CHIPS = ['Self'];
 
 const INITIAL_GUEST_FORM = {
   adhyayan: null,
@@ -62,11 +63,15 @@ const AdhyayanBooking = () => {
   const setMumukshuInfo = useBookingStore((state) => state.setMumukshuInfo);
   const tabBarPadding = useTabBarPadding();
 
-  const [isRefreshing, setIsRefreshing] = useState(false);
+  const CHIPS = user?.res_status == status.STATUS_GUEST ? GUEST_CHIPS : ALL_CHIPS;
 
-  if (user?.res_status == status.STATUS_GUEST) {
-    CHIPS = ['Self'];
-  }
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [selectedItem, setSelectedItem] = useState<any>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isModalVisible, setIsModalVisible] = useState(false);
+  const [selectedChip, setSelectedChip] = useState('Self');
+  const [guestForm, setGuestForm] = useState(INITIAL_GUEST_FORM);
+  const [mumukshuForm, setMumukshuForm] = useState(INITIAL_MUMUKSHU_FORM);
 
   useEffect(
     useCallback(() => {
@@ -85,20 +90,13 @@ const AdhyayanBooking = () => {
     }, [])
   );
 
-  const [selectedItem, setSelectedItem] = useState<any>(null);
-
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isModalVisible, setIsModalVisible] = useState(false);
   const toggleModal = () => {
-    setIsModalVisible(!isModalVisible);
+    setIsModalVisible((visible) => !visible);
   };
 
-  const [selectedChip, setSelectedChip] = useState('Self');
   const handleChipClick = (chip: any) => {
     setSelectedChip(chip);
   };
-
-  const [guestForm, setGuestForm] = useState(INITIAL_GUEST_FORM);
 
   const addGuestForm = () => {
     setGuestForm((prev) => ({
@@ -136,8 +134,6 @@ const AdhyayanBooking = () => {
         return guest.name && guest.gender && guest.type && guest.mobno && guest.mobno?.length == 10;
     });
   };
-
-  const [mumukshuForm, setMumukshuForm] = useState(INITIAL_MUMUKSHU_FORM);
 
   const addMumukshuForm = () => {
     setMumukshuForm((prev) => ({
@@ -333,6 +329,86 @@ const AdhyayanBooking = () => {
     }, []);
   }, [data?.pages]);
 
+  const isOneDay = moment(selectedItem?.start_date).isSame(moment(selectedItem?.end_date), 'day');
+
+  const list = (
+    <SectionList
+      // Tall cards: a few fill the screen, and adding them two at a time keeps scrolling smooth.
+      initialNumToRender={4}
+      maxToRenderPerBatch={2}
+      updateCellsBatchingPeriod={16}
+      className="flex-grow-1"
+      contentContainerStyle={{
+        paddingHorizontal: 16,
+        paddingTop: 8,
+        paddingBottom: tabBarPadding,
+      }}
+      sections={sections}
+      showsVerticalScrollIndicator={false}
+      nestedScrollEnabled={true}
+      stickySectionHeadersEnabled={false}
+      renderSectionHeader={renderSectionHeader}
+      renderItem={renderItem}
+      keyExtractor={(item, index) => item?.id?.toString() || index.toString()}
+      ListEmptyComponent={() => (
+        <View className="h-full flex-1 items-center justify-center pt-40">
+          {isError ? (
+            <View className="items-center justify-center px-6">
+              <Text className="mb-2 text-center text-lg font-semibold text-gray-800">
+                Oops! Something went wrong
+              </Text>
+              <Text className="mb-6 text-center text-gray-600">
+                Unable to load Adhyayans. Please check your connection and try again.
+              </Text>
+              <TouchableOpacity
+                onPress={() => {
+                  refetch();
+                }}
+                className="rounded-lg bg-secondary px-6 py-3"
+                activeOpacity={0.7}>
+                <Text className="font-semibold text-white">Try Again</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <CustomEmptyMessage message={'No upcoming Adhyayans at this moment!'} />
+          )}
+        </View>
+      )}
+      ListFooterComponent={() => (
+        <View>
+          {renderFooter()}
+          {isFetchingNextPage && isError && (
+            <View className="items-center py-4">
+              <Text className="mb-3 text-red-500">Failed to load more items</Text>
+              <TouchableOpacity
+                onPress={() => fetchNextPage()}
+                className="rounded bg-red-500 px-4 py-2"
+                activeOpacity={0.7}>
+                <Text className="font-medium text-white">Retry</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+      )}
+      onEndReachedThreshold={0.1}
+      onEndReached={() => {
+        if (hasNextPage && !isFetchingNextPage && !isError) {
+          fetchNextPage();
+        }
+      }}
+      refreshControl={
+        <RefreshControl
+          refreshing={isRefreshing || false}
+          onRefresh={async () => {
+            setIsRefreshing(true);
+            await refetch();
+            setIsRefreshing(false);
+          }}
+        />
+      }
+    />
+  );
+
   return (
     <View className="mt-3 w-full flex-1">
       <Modal
@@ -357,10 +433,7 @@ const AdhyayanBooking = () => {
                   <View className="flex-row gap-x-1">
                     <Text className="font-pregular text-xs text-gray-500">Date:</Text>
                     <Text className="font-pregular text-xs text-secondary">
-                      {moment(selectedItem?.start_date).isSame(
-                        moment(selectedItem?.end_date),
-                        'day'
-                      )
+                      {isOneDay
                         ? moment(selectedItem?.start_date).format('Do MMMM, YYYY')
                         : `${moment(selectedItem?.start_date).format('Do MMMM')} - ${moment(selectedItem?.end_date).format('Do MMMM')}`}
                     </Text>
@@ -538,77 +611,7 @@ const AdhyayanBooking = () => {
           </View>
         </KeyboardAvoidingView>
       </Modal>
-      <SectionList
-        className="flex-grow-1"
-        contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingTop: 8,
-          paddingBottom: tabBarPadding,
-        }}
-        sections={sections}
-        showsVerticalScrollIndicator={false}
-        nestedScrollEnabled={true}
-        stickySectionHeadersEnabled={false}
-        renderSectionHeader={renderSectionHeader}
-        renderItem={renderItem}
-        keyExtractor={(item, index) => item?.id?.toString() || index.toString()}
-        ListEmptyComponent={() => (
-          <View className="h-full flex-1 items-center justify-center pt-40">
-            {isError ? (
-              <View className="items-center justify-center px-6">
-                <Text className="mb-2 text-center text-lg font-semibold text-gray-800">
-                  Oops! Something went wrong
-                </Text>
-                <Text className="mb-6 text-center text-gray-600">
-                  Unable to load Adhyayans. Please check your connection and try again.
-                </Text>
-                <TouchableOpacity
-                  onPress={() => {
-                    refetch();
-                  }}
-                  className="rounded-lg bg-secondary px-6 py-3"
-                  activeOpacity={0.7}>
-                  <Text className="font-semibold text-white">Try Again</Text>
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <CustomEmptyMessage message={'No upcoming Adhyayans at this moment!'} />
-            )}
-          </View>
-        )}
-        ListFooterComponent={() => (
-          <View>
-            {renderFooter()}
-            {isFetchingNextPage && isError && (
-              <View className="items-center py-4">
-                <Text className="mb-3 text-red-500">Failed to load more items</Text>
-                <TouchableOpacity
-                  onPress={() => fetchNextPage()}
-                  className="rounded bg-red-500 px-4 py-2"
-                  activeOpacity={0.7}>
-                  <Text className="font-medium text-white">Retry</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-          </View>
-        )}
-        onEndReachedThreshold={0.1}
-        onEndReached={() => {
-          if (hasNextPage && !isFetchingNextPage && !isError) {
-            fetchNextPage();
-          }
-        }}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing || false}
-            onRefresh={async () => {
-              setIsRefreshing(true);
-              await refetch();
-              setIsRefreshing(false);
-            }}
-          />
-        }
-      />
+      {list}
     </View>
   );
 };

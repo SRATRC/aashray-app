@@ -1,5 +1,5 @@
 import { View, TouchableOpacity, Image, Platform } from 'react-native';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { icons } from '@/src/constants';
 import * as Haptics from 'expo-haptics';
@@ -26,9 +26,11 @@ const AddonItem: React.FC<AddonItemProps> = ({
   const [selected, setSelected] = useState(false);
 
   const [key, setKey] = useState(0);
+  const wasOpened = useRef(false);
   useFocusEffect(
     useCallback(() => {
-      setKey((prevKey) => prevKey + 1);
+      if (wasOpened.current) setKey((prevKey) => prevKey + 1);
+      wasOpened.current = true;
     }, [])
   );
 

@@ -33,7 +33,7 @@ interface ValidationData {
   totalCharge: number;
 }
 
-const bookingReview = () => {
+const BookingReview = () => {
   const screenSettled = useScreenSettled();
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
@@ -372,7 +372,7 @@ const bookingReview = () => {
                 setIsSubmitting(true);
 
                 const onSuccess = (data: any) => {
-                  var options = {
+                  const options = {
                     key: process.env.EXPO_PUBLIC_RAZORPAY_KEY_ID,
                     name: 'Vitraag Vigyaan Aashray',
                     image: 'https://vitraagvigyaan.org/img/logo.png',
@@ -509,4 +509,4 @@ const bookingReview = () => {
   );
 };
 
-export default bookingReview;
+export default BookingReview;

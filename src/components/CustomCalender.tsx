@@ -5,6 +5,7 @@ import { Calendar } from 'react-native-calendars';
 import moment from 'moment';
 import StayCalendar from './StayCalendar';
 import type { ClosedPeriod } from '../hooks/useClosedDates';
+import { withStableHandlers } from '../utils/withStableHandlers';
 
 const MIN_DATE = moment(new Date()).add(1, 'days').format('YYYY-MM-DD');
 
@@ -26,6 +27,9 @@ const CustomCalender = (props: CustomCalenderProps) =>
   ) : (
     <PlainCalendar {...props} />
   );
+
+const calendarTheme = { arrowColor: colors.orange, todayTextColor: colors.orange };
+const MonthCalendar = withStableHandlers(Calendar);
 
 const PlainCalendar: React.FC<CustomCalenderProps> = ({
   type,
@@ -79,8 +83,7 @@ const PlainCalendar: React.FC<CustomCalenderProps> = ({
 
   return (
     <View>
-      <Calendar
-        className="mt-5"
+      <MonthCalendar
         minDate={minDate ? minDate : MIN_DATE}
         initialDate={minDate ? minDate : MIN_DATE}
         disableArrowLeft={disableLeftArrow}
@@ -105,13 +108,10 @@ const PlainCalendar: React.FC<CustomCalenderProps> = ({
               }
         }
         markingType={type ?? 'custom'}
-        theme={{
-          arrowColor: colors.orange,
-          todayTextColor: colors.orange,
-        }}
+        theme={calendarTheme}
       />
     </View>
   );
 };
 
-export default CustomCalender;
+export default withStableHandlers(CustomCalender);

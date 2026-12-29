@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { View, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { types } from '@/src/constants';
@@ -39,6 +39,26 @@ const BookingCategories = () => {
     setSelectedChip(chip);
   };
 
+  // The tab and the tapped category show at once; the form is drawn one frame later.
+  const [shownChip, setShownChip] = useState<string>();
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setShownChip(selectedChip));
+    return () => cancelAnimationFrame(frame);
+  }, [selectedChip]);
+  const form = useMemo(
+    () => (
+      <>
+        {shownChip === types.booking_type_room && <RoomBooking />}
+        {shownChip === types.booking_type_flat && <FlatBooking />}
+        {shownChip === types.booking_type_food && <FoodBooking />}
+        {shownChip === types.booking_type_travel && <TravelBooking />}
+        {shownChip === types.booking_type_adhyayan && <AdhyayanBooking />}
+        {shownChip === types.booking_type_event && <EventsBooking />}
+      </>
+    ),
+    [shownChip]
+  );
+
   if (selectedChip === undefined) {
     return (
       <View className="my-6 w-full items-center justify-center px-4">
@@ -59,14 +79,7 @@ const BookingCategories = () => {
         />
       </View>
 
-      <View className="flex-1">
-        {selectedChip === types.booking_type_room && <RoomBooking />}
-        {selectedChip === types.booking_type_flat && <FlatBooking />}
-        {selectedChip === types.booking_type_food && <FoodBooking />}
-        {selectedChip === types.booking_type_travel && <TravelBooking />}
-        {selectedChip === types.booking_type_adhyayan && <AdhyayanBooking />}
-        {selectedChip === types.booking_type_event && <EventsBooking />}
-      </View>
+      <View className="flex-1">{form}</View>
     </View>
   );
 };
