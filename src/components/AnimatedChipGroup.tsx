@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, Animated, ScrollView } from 'react-native';
 
 interface ChipData {
@@ -31,8 +31,8 @@ const ChipItem: React.FC<ChipItemProps> = ({
   textStyles = '',
 }) => {
   const [textWidth, setTextWidth] = useState(0);
-  const animatedWidth = useRef(new Animated.Value(48)).current;
-  const textOpacity = useRef(new Animated.Value(0)).current;
+  const [animatedWidth] = useState(() => new Animated.Value(48));
+  const [textOpacity] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     const totalWidth = isSelected ? Math.max(48, textWidth + 60) : 48;

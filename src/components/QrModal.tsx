@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Modal,
   View,
@@ -22,7 +22,7 @@ const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 export const QrModal = () => {
   const { user } = useAuthStore();
   const [modalVisible, setModalVisible] = useState(false);
-  const modalAnimation = useRef(new Animated.Value(0)).current;
+  const [modalAnimation] = useState(() => new Animated.Value(0));
 
   const qrSize = Math.min(screenWidth, screenHeight) * 0.7;
   const pieceSize = Math.max(8, Math.floor(qrSize / 35));

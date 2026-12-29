@@ -1,5 +1,6 @@
 import '../../global.css';
 import { useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { SystemBars } from 'react-native-edge-to-edge';
@@ -48,7 +49,9 @@ Sentry.init({
   // through that in about a day on healthy, error-free sessions. Only record
   // a replay when there's actually an error to look at.
   replaysSessionSampleRate: 0,
-  replaysOnErrorSampleRate: 1.0,
+  // Any rate above 0 keeps a screen recorder running on every phone. On iPhone each picture blocks the
+  // UI thread and drops frames, about once a second, even on a still screen.
+  replaysOnErrorSampleRate: Platform.OS === 'ios' ? 0 : 1.0,
   enableTombstone: true,
   // Free plan gets 10,000 performance spans/month. 20% keeps normal usage
   // comfortably inside that; raise it once real volume is visible in Sentry.

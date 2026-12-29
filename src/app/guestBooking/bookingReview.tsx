@@ -27,7 +27,7 @@ import ChargeBreakdownBottomSheet from '@/src/components/ChargeBreakdownBottomSh
 import RazorpayCheckout from 'react-native-razorpay';
 import * as Haptics from 'expo-haptics';
 
-const guestBookingReview = () => {
+const GuestBookingReview = () => {
   const screenSettled = useScreenSettled();
   const router = useRouter();
 
@@ -44,9 +44,7 @@ const guestBookingReview = () => {
   const roomChargeBottomSheetRef = useRef<BottomSheetModal>(null);
   const flatChargeBottomSheetRef = useRef<BottomSheetModal>(null);
 
-  console.log('CONFIRM GUEST DATA: ', JSON.stringify(guestData));
   const transformedData = prepareGuestRequestBody(user, guestData);
-  console.log('CONFIRM TRANSFORMED DATA: ', JSON.stringify(transformedData));
 
   const enrichRoomDetailsWithNames = (roomDetails: any[]) => {
     // Use guestInfo from store to map cardno to name/issuedto
@@ -115,8 +113,6 @@ const guestBookingReview = () => {
           : validationData.flatDetails,
       }
     : validationData;
-
-  console.log('ENRICHED VALIDATION DATA: ', JSON.stringify(enrichedValidationData));
 
   const overNightLimit = isOverNightLimit(validationData);
   const canSubmit = !!validationData && (!overNightLimit || !!extraStayReason.trim());
@@ -489,7 +485,7 @@ const guestBookingReview = () => {
                 const onSuccess = (data: any) => {
                   if (data.data?.amount == 0) router.replace('/bookingConfirmation');
                   else {
-                    var options = {
+                    const options = {
                       key: `${process.env.EXPO_PUBLIC_RAZORPAY_KEY_ID}`,
                       name: 'Vitraag Vigyaan Aashray',
                       image: 'https://vitraagvigyaan.org/img/logo.png',
@@ -693,4 +689,4 @@ const guestBookingReview = () => {
   );
 };
 
-export default guestBookingReview;
+export default GuestBookingReview;

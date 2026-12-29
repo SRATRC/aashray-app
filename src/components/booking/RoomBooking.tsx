@@ -1,5 +1,5 @@
 import { View, Alert, Text } from 'react-native';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useRouter } from 'expo-router';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
@@ -10,6 +10,7 @@ import { useTabBarPadding } from '@/src/hooks/useTabBarPadding';
 import { useClosedDates } from '@/src/hooks/useClosedDates';
 import SegmentedControl from '@/src/components/SegmentedControl';
 import CustomButton from '@/src/components/CustomButton';
+import AfterFirstPaint from '@/src/components/AfterFirstPaint';
 import CustomCalender from '@/src/components/CustomCalender';
 import handleAPICall from '@/src/utils/HandleApiCall';
 import { withGuestCards } from '@/src/utils/withGuestCards';
@@ -21,7 +22,8 @@ import CustomSelectBottomSheet from '../CustomSelectBottomSheet';
 import CustomAlert from '../CustomAlert';
 
 const SWITCH_OPTIONS = ['Select Dates', 'One Day Visit'];
-let CHIPS = ['Self', 'Guest', 'Mumukshus'];
+const ALL_CHIPS = ['Self', 'Guest', 'Mumukshus'];
+const GUEST_CHIPS = ['Self'];
 
 const INITIAL_SIGNLE_DAY_GUEST_FORM = {
   guests: [
@@ -88,11 +90,27 @@ const RoomBooking = () => {
   const setGuestInfo = useBookingStore((state) => state.setGuestInfo);
   const setMumukshuInfo = useBookingStore((state) => state.setMumukshuInfo);
 
-  const [resetKey, setResetKey] = useState(0);
+  const CHIPS = user.res_status == status.STATUS_GUEST ? GUEST_CHIPS : ALL_CHIPS;
 
-  if (user.res_status == status.STATUS_GUEST) {
-    CHIPS = ['Self'];
-  }
+  const [resetKey, setResetKey] = useState(0);
+  const [selectedChip, setSelectedChip] = useState(CHIPS[0]);
+  const [modalVisible, setModalVisible] = useState(false);
+  const [modalMessage, setModalMessage] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [value, setValue] = useState(SWITCH_OPTIONS[0]);
+  const [selectedDay, setSelectedDay] = useState();
+  const [singleDayGuestForm, setSingleDayGuestForm] = useState(INITIAL_SIGNLE_DAY_GUEST_FORM);
+  const [singleDayMumukshuForm, setSingleDayMumukshuForm] = useState(
+    INITIAL_SINGLE_DAY_MUMUKSHU_FORM
+  );
+  const [multiDayForm, setMultiDayForm] = useState({
+    startDay: '',
+    endDay: '',
+    roomType: dropdowns.ROOM_TYPE_LIST[0].key,
+    floorType: dropdowns.FLOOR_TYPE_LIST[0].key,
+  });
+  const [guestForm, setGuestForm] = useState(INITIAL_GUEST_FORM);
+  const [mumukshuForm, setMumukshuForm] = useState(INITIAL_MUMUKSHU_FORM);
 
   useEffect(
     useCallback(() => {
@@ -100,8 +118,12 @@ const RoomBooking = () => {
     }, [])
   );
 
+  const wasOpened = useRef(false);
+
   useFocusEffect(
     useCallback(() => {
+      const isFirstOpen = !wasOpened.current;
+      wasOpened.current = true;
       const remaining = keepPeople();
       if (remaining) {
         setGuestForm((prev) => ({
@@ -119,24 +141,15 @@ const RoomBooking = () => {
       setMumukshuForm(INITIAL_MUMUKSHU_FORM);
       setMultiDayForm(INITIAL_MULTI_DAY_FORM);
 
-      setResetKey((prevKey) => prevKey + 1);
+      // The calendar was built a moment ago, so do not build it twice.
+      if (!isFirstOpen) setResetKey((prevKey) => prevKey + 1);
       setSelectedDay(undefined);
     }, [])
   );
 
-  const [selectedChip, setSelectedChip] = useState(CHIPS[0]);
   const handleChipClick = (chip: any) => {
     setSelectedChip(chip);
   };
-
-  const [modalVisible, setModalVisible] = useState(false);
-  const [modalMessage, setModalMessage] = useState('');
-
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const [value, setValue] = useState(SWITCH_OPTIONS[0]);
-  const [selectedDay, setSelectedDay] = useState();
-  const [singleDayGuestForm, setSingleDayGuestForm] = useState(INITIAL_SIGNLE_DAY_GUEST_FORM);
 
   const addSingleDayGuestForm = () => {
     setSingleDayGuestForm((prev) => ({
@@ -180,10 +193,6 @@ const RoomBooking = () => {
     );
   };
 
-  const [singleDayMumukshuForm, setSingleDayMumukshuForm] = useState(
-    INITIAL_SINGLE_DAY_MUMUKSHU_FORM
-  );
-
   const addSingleDayMumukshuForm = () => {
     setSingleDayMumukshuForm((prev) => ({
       ...prev,
@@ -222,13 +231,6 @@ const RoomBooking = () => {
     );
   };
 
-  const [multiDayForm, setMultiDayForm] = useState({
-    startDay: '',
-    endDay: '',
-    roomType: dropdowns.ROOM_TYPE_LIST[0].key,
-    floorType: dropdowns.FLOOR_TYPE_LIST[0].key,
-  });
-
   const isMultiDayFormValid = () => {
     return (
       multiDayForm.startDay &&
@@ -237,8 +239,6 @@ const RoomBooking = () => {
       multiDayForm.floorType
     );
   };
-
-  const [guestForm, setGuestForm] = useState(INITIAL_GUEST_FORM);
 
   const addGuestForm = () => {
     setGuestForm((prev) => ({
@@ -291,8 +291,6 @@ const RoomBooking = () => {
       })
     );
   };
-
-  const [mumukshuForm, setMumukshuForm] = useState(INITIAL_MUMUKSHU_FORM);
 
   const addMumukshuForm = useCallback(() => {
     setMumukshuForm((prev) => ({
@@ -388,234 +386,236 @@ const RoomBooking = () => {
                   setMumukshuForm((prev) => ({ ...prev, endDay: day }));
                 }}
               />
-              <View className="mt-7 flex w-full flex-col">
-                <Text className="font-pmedium text-base text-gray-600">Book for</Text>
-                <CustomChipGroup
-                  chips={CHIPS}
-                  selectedChip={selectedChip}
-                  handleChipPress={handleChipClick}
-                  containerStyles={'mt-1'}
-                  chipContainerStyles={'py-2'}
-                  textStyles={'text-sm'}
-                />
-              </View>
-              {selectedChip === CHIPS[0] && (
-                <View>
-                  <CustomSelectBottomSheet
-                    className="mt-7"
-                    label="Room Type"
-                    placeholder="Select Room Type"
-                    options={dropdowns.ROOM_TYPE_LIST}
-                    selectedValue={multiDayForm.roomType}
-                    onValueChange={(val: any) =>
-                      setMultiDayForm({ ...multiDayForm, roomType: val })
-                    }
-                  />
-
-                  <CustomSelectBottomSheet
-                    className="mt-7"
-                    label="Select Floor Type"
-                    placeholder="Select Floor Type"
-                    options={dropdowns.FLOOR_TYPE_LIST}
-                    selectedValue={multiDayForm.floorType}
-                    onValueChange={(val: any) =>
-                      setMultiDayForm({ ...multiDayForm, floorType: val })
-                    }
-                  />
-
-                  <CustomButton
-                    text="Book Now"
-                    handlePress={async () => {
-                      setIsSubmitting(true);
-                      if (!isMultiDayFormValid()) {
-                        setModalVisible(true);
-                        setModalMessage('Please enter all details');
-                        setIsSubmitting(false);
-                        return;
-                      }
-                      const temp = transformMumukshuResponse({
-                        startDay: multiDayForm.startDay,
-                        endDay: multiDayForm.endDay,
-                        mumukshus: [
-                          {
-                            cardno: user.cardno,
-                            mobno: user.mobno,
-                            issuedto: user.name,
-                            gender: user.gender,
-                            res_status: user.res_status,
-                            roomType: multiDayForm.roomType,
-                            floorType: multiDayForm.floorType,
-                          },
-                        ],
-                      });
-
-                      await updateMumukshuBooking('room', temp);
-                      router.push(`/booking/${types.ROOM_DETAILS_TYPE}`);
-                    }}
-                    containerStyles="mt-7 min-h-[62px]"
-                    isLoading={isSubmitting}
-                    isDisabled={!isMultiDayFormValid()}
+              <AfterFirstPaint>
+                <View className="mt-7 flex w-full flex-col">
+                  <Text className="font-pmedium text-base text-gray-600">Book for</Text>
+                  <CustomChipGroup
+                    chips={CHIPS}
+                    selectedChip={selectedChip}
+                    handleChipPress={handleChipClick}
+                    containerStyles={'mt-1'}
+                    chipContainerStyles={'py-2'}
+                    textStyles={'text-sm'}
                   />
                 </View>
-              )}
-              {selectedChip === CHIPS[1] && (
-                <View>
-                  <GuestForm
-                    guestForm={guestForm}
-                    setGuestForm={setGuestForm}
-                    handleGuestFormChange={handleGuestFormChange}
-                    addGuestForm={addGuestForm}
-                    removeGuestForm={removeGuestForm}>
-                    {(index: any) => (
-                      <>
-                        <CustomSelectBottomSheet
-                          className="mt-7"
-                          label="Room Type"
-                          placeholder="Select Room Type"
-                          options={dropdowns.ROOM_TYPE_LIST}
-                          selectedValue={guestForm.guests[index].roomType}
-                          onValueChange={(val: any) =>
-                            handleGuestFormChange(index, 'roomType', val)
-                          }
-                        />
+                {selectedChip === CHIPS[0] && (
+                  <View>
+                    <CustomSelectBottomSheet
+                      className="mt-7"
+                      label="Room Type"
+                      placeholder="Select Room Type"
+                      options={dropdowns.ROOM_TYPE_LIST}
+                      selectedValue={multiDayForm.roomType}
+                      onValueChange={(val: any) =>
+                        setMultiDayForm({ ...multiDayForm, roomType: val })
+                      }
+                    />
 
-                        <CustomSelectBottomSheet
-                          className="mt-7"
-                          label="Floor Type"
-                          placeholder="Select Floor Type"
-                          options={dropdowns.FLOOR_TYPE_LIST}
-                          selectedValue={guestForm.guests[index].floorType}
-                          onValueChange={(val: any) =>
-                            handleGuestFormChange(index, 'floorType', val)
-                          }
-                        />
-                      </>
-                    )}
-                  </GuestForm>
+                    <CustomSelectBottomSheet
+                      className="mt-7"
+                      label="Select Floor Type"
+                      placeholder="Select Floor Type"
+                      options={dropdowns.FLOOR_TYPE_LIST}
+                      selectedValue={multiDayForm.floorType}
+                      onValueChange={(val: any) =>
+                        setMultiDayForm({ ...multiDayForm, floorType: val })
+                      }
+                    />
 
-                  <CustomButton
-                    text="Book Now"
-                    handlePress={async () => {
-                      setIsSubmitting(true);
-                      if (!isGuestFormValid()) {
-                        setIsSubmitting(false);
-                        setModalMessage('Please fill all fields');
-                        setModalVisible(true);
-                        return;
-                      } else {
-                        await handleAPICall(
-                          'POST',
-                          '/guest',
-                          null,
-                          {
-                            cardno: user.cardno,
-                            guests: guestForm.guests,
-                          },
-                          async (res: any) => {
-                            const guestInfoArray = res.guests.map((apiGuest: any) => ({
-                              cardno: apiGuest.cardno,
-                              name: apiGuest.issuedto || apiGuest.name,
-                            }));
-                            setGuestInfo(guestInfoArray);
+                    <CustomButton
+                      text="Book Now"
+                      handlePress={async () => {
+                        setIsSubmitting(true);
+                        if (!isMultiDayFormValid()) {
+                          setModalVisible(true);
+                          setModalMessage('Please enter all details');
+                          setIsSubmitting(false);
+                          return;
+                        }
+                        const temp = transformMumukshuResponse({
+                          startDay: multiDayForm.startDay,
+                          endDay: multiDayForm.endDay,
+                          mumukshus: [
+                            {
+                              cardno: user.cardno,
+                              mobno: user.mobno,
+                              issuedto: user.name,
+                              gender: user.gender,
+                              res_status: user.res_status,
+                              roomType: multiDayForm.roomType,
+                              floorType: multiDayForm.floorType,
+                            },
+                          ],
+                        });
 
-                            const updatedGuests = withGuestCards(guestForm.guests, res.guests);
+                        await updateMumukshuBooking('room', temp);
+                        router.push(`/booking/${types.ROOM_DETAILS_TYPE}`);
+                      }}
+                      containerStyles="mt-7 min-h-[62px]"
+                      isLoading={isSubmitting}
+                      isDisabled={!isMultiDayFormValid()}
+                    />
+                  </View>
+                )}
+                {selectedChip === CHIPS[1] && (
+                  <View>
+                    <GuestForm
+                      guestForm={guestForm}
+                      setGuestForm={setGuestForm}
+                      handleGuestFormChange={handleGuestFormChange}
+                      addGuestForm={addGuestForm}
+                      removeGuestForm={removeGuestForm}>
+                      {(index: any) => (
+                        <>
+                          <CustomSelectBottomSheet
+                            className="mt-7"
+                            label="Room Type"
+                            placeholder="Select Room Type"
+                            options={dropdowns.ROOM_TYPE_LIST}
+                            selectedValue={guestForm.guests[index].roomType}
+                            onValueChange={(val: any) =>
+                              handleGuestFormChange(index, 'roomType', val)
+                            }
+                          />
 
-                            // Create the updated form object directly
-                            const updatedGuestForm = {
-                              ...guestForm,
-                              guests: updatedGuests,
-                            };
+                          <CustomSelectBottomSheet
+                            className="mt-7"
+                            label="Floor Type"
+                            placeholder="Select Floor Type"
+                            options={dropdowns.FLOOR_TYPE_LIST}
+                            selectedValue={guestForm.guests[index].floorType}
+                            onValueChange={(val: any) =>
+                              handleGuestFormChange(index, 'floorType', val)
+                            }
+                          />
+                        </>
+                      )}
+                    </GuestForm>
 
-                            // Update the state
-                            await new Promise((resolve) => {
-                              setGuestForm((prev) => {
-                                const newForm = updatedGuestForm;
-                                resolve(newForm);
-                                return newForm;
+                    <CustomButton
+                      text="Book Now"
+                      handlePress={async () => {
+                        setIsSubmitting(true);
+                        if (!isGuestFormValid()) {
+                          setIsSubmitting(false);
+                          setModalMessage('Please fill all fields');
+                          setModalVisible(true);
+                          return;
+                        } else {
+                          await handleAPICall(
+                            'POST',
+                            '/guest',
+                            null,
+                            {
+                              cardno: user.cardno,
+                              guests: guestForm.guests,
+                            },
+                            async (res: any) => {
+                              const guestInfoArray = res.guests.map((apiGuest: any) => ({
+                                cardno: apiGuest.cardno,
+                                name: apiGuest.issuedto || apiGuest.name,
+                              }));
+                              setGuestInfo(guestInfoArray);
+
+                              const updatedGuests = withGuestCards(guestForm.guests, res.guests);
+
+                              // Create the updated form object directly
+                              const updatedGuestForm = {
+                                ...guestForm,
+                                guests: updatedGuests,
+                              };
+
+                              // Update the state
+                              await new Promise((resolve) => {
+                                setGuestForm((prev) => {
+                                  const newForm = updatedGuestForm;
+                                  resolve(newForm);
+                                  return newForm;
+                                });
                               });
-                            });
 
-                            // Use the updated form object directly, not the state
-                            const temp = transformGuestApiResponse(updatedGuestForm);
+                              // Use the updated form object directly, not the state
+                              const temp = transformGuestApiResponse(updatedGuestForm);
 
-                            updateGuestBooking('room', temp);
-                            setIsSubmitting(false);
-                            router.push(`/guestBooking/${types.ROOM_DETAILS_TYPE}`);
-                          },
-                          () => {
-                            setIsSubmitting(false);
-                          }
-                        );
-                      }
-                    }}
-                    containerStyles="mt-7 min-h-[62px]"
-                    isLoading={isSubmitting}
-                    isDisabled={!isGuestFormValid()}
-                  />
-                </View>
-              )}
+                              updateGuestBooking('room', temp);
+                              setIsSubmitting(false);
+                              router.push(`/guestBooking/${types.ROOM_DETAILS_TYPE}`);
+                            },
+                            () => {
+                              setIsSubmitting(false);
+                            }
+                          );
+                        }
+                      }}
+                      containerStyles="mt-7 min-h-[62px]"
+                      isLoading={isSubmitting}
+                      isDisabled={!isGuestFormValid()}
+                    />
+                  </View>
+                )}
 
-              {selectedChip === CHIPS[2] && (
-                <View>
-                  <OtherMumukshuForm
-                    mumukshuForm={mumukshuForm}
-                    setMumukshuForm={setMumukshuForm}
-                    handleMumukshuFormChange={handleMumukshuFormChange}
-                    addMumukshuForm={addMumukshuForm}
-                    removeMumukshuForm={removeMumukshuForm}>
-                    {(index: any) => (
-                      <View>
-                        <CustomSelectBottomSheet
-                          className="mt-7"
-                          label="Room Type"
-                          placeholder="Select Room Type"
-                          options={dropdowns.ROOM_TYPE_LIST}
-                          selectedValue={mumukshuForm.mumukshus[index].roomType}
-                          onValueChange={(val: any) =>
-                            handleMumukshuFormChange(index, 'roomType', val)
-                          }
-                        />
+                {selectedChip === CHIPS[2] && (
+                  <View>
+                    <OtherMumukshuForm
+                      mumukshuForm={mumukshuForm}
+                      setMumukshuForm={setMumukshuForm}
+                      handleMumukshuFormChange={handleMumukshuFormChange}
+                      addMumukshuForm={addMumukshuForm}
+                      removeMumukshuForm={removeMumukshuForm}>
+                      {(index: any) => (
+                        <View>
+                          <CustomSelectBottomSheet
+                            className="mt-7"
+                            label="Room Type"
+                            placeholder="Select Room Type"
+                            options={dropdowns.ROOM_TYPE_LIST}
+                            selectedValue={mumukshuForm.mumukshus[index].roomType}
+                            onValueChange={(val: any) =>
+                              handleMumukshuFormChange(index, 'roomType', val)
+                            }
+                          />
 
-                        <CustomSelectBottomSheet
-                          className="mt-7"
-                          label="Floor Type"
-                          placeholder="Select Floor Type"
-                          options={dropdowns.FLOOR_TYPE_LIST}
-                          selectedValue={mumukshuForm.mumukshus[index].floorType}
-                          onValueChange={(val: any) =>
-                            handleMumukshuFormChange(index, 'floorType', val)
-                          }
-                        />
-                      </View>
-                    )}
-                  </OtherMumukshuForm>
+                          <CustomSelectBottomSheet
+                            className="mt-7"
+                            label="Floor Type"
+                            placeholder="Select Floor Type"
+                            options={dropdowns.FLOOR_TYPE_LIST}
+                            selectedValue={mumukshuForm.mumukshus[index].floorType}
+                            onValueChange={(val: any) =>
+                              handleMumukshuFormChange(index, 'floorType', val)
+                            }
+                          />
+                        </View>
+                      )}
+                    </OtherMumukshuForm>
 
-                  <CustomButton
-                    text="Book Now"
-                    handlePress={() => {
-                      setIsSubmitting(true);
-                      if (!isMumukshuFormValid()) {
-                        setIsSubmitting(false);
-                        setModalMessage('Please fill all fields');
-                        setModalVisible(true);
-                        return;
-                      }
-                      const mumukshuInfoArray = mumukshuForm.mumukshus.map((mumukshu: any) => ({
-                        cardno: mumukshu.cardno,
-                        name: mumukshu.issuedto,
-                      }));
-                      setMumukshuInfo(mumukshuInfoArray);
+                    <CustomButton
+                      text="Book Now"
+                      handlePress={() => {
+                        setIsSubmitting(true);
+                        if (!isMumukshuFormValid()) {
+                          setIsSubmitting(false);
+                          setModalMessage('Please fill all fields');
+                          setModalVisible(true);
+                          return;
+                        }
+                        const mumukshuInfoArray = mumukshuForm.mumukshus.map((mumukshu: any) => ({
+                          cardno: mumukshu.cardno,
+                          name: mumukshu.issuedto,
+                        }));
+                        setMumukshuInfo(mumukshuInfoArray);
 
-                      const temp = transformMumukshuResponse(mumukshuForm);
+                        const temp = transformMumukshuResponse(mumukshuForm);
 
-                      updateMumukshuBooking('room', temp);
-                      router.push(`/mumukshuBooking/${types.ROOM_DETAILS_TYPE}`);
-                    }}
-                    containerStyles="mt-7 min-h-[62px]"
-                    isDisabled={!isMumukshuFormValid()}
-                  />
-                </View>
-              )}
+                        updateMumukshuBooking('room', temp);
+                        router.push(`/mumukshuBooking/${types.ROOM_DETAILS_TYPE}`);
+                      }}
+                      containerStyles="mt-7 min-h-[62px]"
+                      isDisabled={!isMumukshuFormValid()}
+                    />
+                  </View>
+                )}
+              </AfterFirstPaint>
             </View>
           )}
 

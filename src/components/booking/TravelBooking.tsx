@@ -17,7 +17,8 @@ import FormDisplayField from '../FormDisplayField';
 import CustomSelectBottomSheet from '../CustomSelectBottomSheet';
 import moment from 'moment';
 
-let CHIPS = ['Self', 'Mumukshus'];
+const ALL_CHIPS = ['Self', 'Mumukshus'];
+const GUEST_CHIPS = ['Self'];
 
 const INITIAL_MUMUKSHU_FORM = {
   date: '',
@@ -64,27 +65,14 @@ const TravelBooking = () => {
     );
   };
 
-  if (user.res_status == status.STATUS_GUEST) {
-    CHIPS = ['Self'];
-  }
-
-  useEffect(
-    useCallback(() => {
-      setIsSubmitting(false);
-    }, [])
-  );
+  const CHIPS = user.res_status == status.STATUS_GUEST ? GUEST_CHIPS : ALL_CHIPS;
 
   const [selectedChip, setSelectedChip] = useState('Self');
-  const handleChipClick = (chip: any) => {
-    setSelectedChip(chip);
-  };
-
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [modalMessage, setModalMessage] = useState('');
   const [isDatePickerVisible, setDatePickerVisibility] = useState(false);
   const [activeMumukshuIndex, setActiveMumukshuIndex] = useState(null);
-
   const [travelForm, setTravelForm] = useState({
     date: '',
     pickup: '',
@@ -96,6 +84,17 @@ const TravelBooking = () => {
     total_people: null,
     special_request: '',
   });
+  const [mumukshuForm, setMumukshuForm] = useState(INITIAL_MUMUKSHU_FORM);
+
+  useEffect(
+    useCallback(() => {
+      setIsSubmitting(false);
+    }, [])
+  );
+
+  const handleChipClick = (chip: any) => {
+    setSelectedChip(chip);
+  };
 
   const isSelfFormValid = () => {
     const requiresTime = requiresArrivalTime(travelForm.pickup, travelForm.drop);
@@ -124,8 +123,6 @@ const TravelBooking = () => {
       )
     );
   };
-
-  const [mumukshuForm, setMumukshuForm] = useState(INITIAL_MUMUKSHU_FORM);
 
   const addMumukshuForm = () => {
     setMumukshuForm((prev) => ({

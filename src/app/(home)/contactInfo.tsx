@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import AppColors from '@/src/constants/colors';
 import PageHeader from '@/src/components/PageHeader';
+import AfterFirstPaint from '@/src/components/AfterFirstPaint';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import Toast from 'react-native-toast-message';
@@ -100,6 +101,9 @@ const departments: DepartmentContact[] = [
   },
 ];
 
+// The rest are drawn one frame later, while the page slides in.
+const FIRST = 2;
+
 const ContactInfoScreen = () => {
   const handleLongPress = async (phoneNumber: string) => {
     await Clipboard.setStringAsync(phoneNumber);
@@ -110,6 +114,55 @@ const ContactInfoScreen = () => {
       swipeable: false,
     });
   };
+
+  const renderDepartment = (dept: (typeof departments)[number], index: number) => (
+    <View
+      key={dept.id}
+      style={[styles.departmentCard, index === departments.length - 1 && styles.lastCard]}>
+      <View style={styles.departmentHeader}>
+        <View style={styles.iconContainer}>
+          <MaterialIcons name={dept.icon} size={24} color={AppColors.orange || '#F1AC09'} />
+        </View>
+        <View style={styles.headerTextContainer}>
+          <Text style={styles.departmentName}>{dept.name}</Text>
+          {dept.description && <Text style={styles.departmentDescription}>{dept.description}</Text>}
+        </View>
+      </View>
+
+      <View style={styles.contactsContainer}>
+        {dept.contactPeople.map((person, contactIndex) => (
+          <TouchableOpacity
+            key={contactIndex}
+            onPress={() => Linking.openURL(`tel:${person.phone}`)}
+            onLongPress={() => handleLongPress(person.phone)}
+            style={[
+              styles.contactPersonRow,
+              contactIndex === dept.contactPeople.length - 1 && styles.lastContact,
+            ]}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={`Call ${person.name} at ${person.phone}`}
+            accessibilityHint="Tap to call, long press to copy number">
+            <View style={styles.contactInfo}>
+              <View style={styles.avatarContainer}>
+                <MaterialIcons name="person" size={20} color={AppColors.black_100 || '#6B7280'} />
+              </View>
+              <View style={styles.contactDetails}>
+                <Text style={styles.contactName}>{person.name}</Text>
+                <View style={styles.phoneContainer}>
+                  <MaterialIcons name="phone" size={16} color={AppColors.orange || '#F1AC09'} />
+                  <Text style={styles.phoneNumber}>{person.phone}</Text>
+                </View>
+              </View>
+            </View>
+            <View style={styles.callButton}>
+              <MaterialIcons name="call" size={20} color={AppColors.orange || '#F1AC09'} />
+            </View>
+          </TouchableOpacity>
+        ))}
+      </View>
+    </View>
+  );
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['right', 'top', 'left']}>
@@ -126,64 +179,10 @@ const ContactInfoScreen = () => {
         </View>
 
         <View style={styles.departmentsContainer}>
-          {departments.map((dept, index) => (
-            <View
-              key={dept.id}
-              style={[styles.departmentCard, index === departments.length - 1 && styles.lastCard]}>
-              <View style={styles.departmentHeader}>
-                <View style={styles.iconContainer}>
-                  <MaterialIcons name={dept.icon} size={24} color={AppColors.orange || '#F1AC09'} />
-                </View>
-                <View style={styles.headerTextContainer}>
-                  <Text style={styles.departmentName}>{dept.name}</Text>
-                  {dept.description && (
-                    <Text style={styles.departmentDescription}>{dept.description}</Text>
-                  )}
-                </View>
-              </View>
-
-              <View style={styles.contactsContainer}>
-                {dept.contactPeople.map((person, contactIndex) => (
-                  <TouchableOpacity
-                    key={contactIndex}
-                    onPress={() => Linking.openURL(`tel:${person.phone}`)}
-                    onLongPress={() => handleLongPress(person.phone)}
-                    style={[
-                      styles.contactPersonRow,
-                      contactIndex === dept.contactPeople.length - 1 && styles.lastContact,
-                    ]}
-                    activeOpacity={0.7}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Call ${person.name} at ${person.phone}`}
-                    accessibilityHint="Tap to call, long press to copy number">
-                    <View style={styles.contactInfo}>
-                      <View style={styles.avatarContainer}>
-                        <MaterialIcons
-                          name="person"
-                          size={20}
-                          color={AppColors.black_100 || '#6B7280'}
-                        />
-                      </View>
-                      <View style={styles.contactDetails}>
-                        <Text style={styles.contactName}>{person.name}</Text>
-                        <View style={styles.phoneContainer}>
-                          <MaterialIcons
-                            name="phone"
-                            size={16}
-                            color={AppColors.orange || '#F1AC09'}
-                          />
-                          <Text style={styles.phoneNumber}>{person.phone}</Text>
-                        </View>
-                      </View>
-                    </View>
-                    <View style={styles.callButton}>
-                      <MaterialIcons name="call" size={20} color={AppColors.orange || '#F1AC09'} />
-                    </View>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-          ))}
+          {departments.slice(0, FIRST).map(renderDepartment)}
+          <AfterFirstPaint>
+            {departments.slice(FIRST).map((dept, i) => renderDepartment(dept, FIRST + i))}
+          </AfterFirstPaint>
         </View>
       </ScrollView>
     </SafeAreaView>

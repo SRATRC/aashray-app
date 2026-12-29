@@ -6,6 +6,7 @@ import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/src/stores';
 import PageHeader from '@/src/components/PageHeader';
+import AfterFirstPaint from '@/src/components/AfterFirstPaint';
 import FormField from '@/src/components/FormField';
 import CustomButton from '@/src/components/CustomButton';
 import CustomSelectBottomSheet from '@/src/components/CustomSelectBottomSheet';
@@ -119,45 +120,47 @@ const SupportTicket = () => {
           }}
         />
 
-        <View className="mt-6 flex-1 px-4">
-          <Text className="font-pregular text-base text-gray-500">
-            Hello {user.issuedto}, please let us know how we can help you today
-          </Text>
-
-          <CustomSelectBottomSheet
-            className="mt-7"
-            label="Issue in which service"
-            placeholder="Select Service"
-            options={SERVICE_LIST}
-            selectedValue={form.service}
-            onValueChange={(val: any) => setForm({ ...form, service: val })}
-          />
-
-          <FormField
-            text="Describe the issue"
-            value={form.issue_description}
-            handleChangeText={(e: any) => setForm({ ...form, issue_description: e })}
-            multiline={true}
-            numberOfLines={6}
-            otherStyles="mt-7"
-            inputStyles="font-pmedium text-base text-black"
-            containerStyles={'bg-gray-100'}
-            placeholder="Please provide detailed information about the issue you're facing..."
-          />
-
-          <View className="mt-4">
-            <Text className="font-pregular text-sm text-gray-400">
-              * Please be as specific as possible to help us resolve your issue quickly
+        <AfterFirstPaint>
+          <View className="mt-6 flex-1 px-4">
+            <Text className="font-pregular text-base text-gray-500">
+              Hello {user.issuedto}, please let us know how we can help you today
             </Text>
-          </View>
 
-          <CustomButton
-            text="Submit Ticket"
-            handlePress={handleSubmit}
-            containerStyles="min-h-[62px] mt-7"
-            isLoading={isSubmitting}
-          />
-        </View>
+            <CustomSelectBottomSheet
+              className="mt-7"
+              label="Issue in which service"
+              placeholder="Select Service"
+              options={SERVICE_LIST}
+              selectedValue={form.service}
+              onValueChange={(val: any) => setForm({ ...form, service: val })}
+            />
+
+            <FormField
+              text="Describe the issue"
+              value={form.issue_description}
+              handleChangeText={(e: any) => setForm({ ...form, issue_description: e })}
+              multiline={true}
+              numberOfLines={6}
+              otherStyles="mt-7"
+              inputStyles="font-pmedium text-base text-black"
+              containerStyles={'bg-gray-100'}
+              placeholder="Please provide detailed information about the issue you're facing..."
+            />
+
+            <View className="mt-4">
+              <Text className="font-pregular text-sm text-gray-400">
+                * Please be as specific as possible to help us resolve your issue quickly
+              </Text>
+            </View>
+
+            <CustomButton
+              text="Submit Ticket"
+              handlePress={handleSubmit}
+              containerStyles="min-h-[62px] mt-7"
+              isLoading={isSubmitting}
+            />
+          </View>
+        </AfterFirstPaint>
       </KeyboardAwareScrollView>
     </SafeAreaView>
   );

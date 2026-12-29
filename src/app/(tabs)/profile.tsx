@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Text,
   View,
@@ -29,6 +29,7 @@ import { Feather, FontAwesome, Ionicons, MaterialIcons } from '@expo/vector-icon
 import { useBottomTabOverflow } from '@/src/components/TabBarBackground';
 import getCachedImageUri, { invalidateCachedImage } from '@/src/utils/imageCache';
 import { useQuickImagePicker } from '@/src/hooks/useQuickImagePicker';
+import AfterFirstPaint from '@/src/components/AfterFirstPaint';
 import { ShadowBox } from '@/src/components/ShadowBox';
 import Toast from 'react-native-toast-message';
 import handleAPICall from '@/src/utils/HandleApiCall';
@@ -46,8 +47,8 @@ const Profile: React.FC = () => {
   const logout = useAuthStore((state) => state.logout);
   const tabBarHeight = useBottomTabOverflow();
   const insets = useSafeAreaInsets();
-  const slideAnim = useRef(new Animated.Value(screenHeight)).current;
-  const keyboardOffset = useRef(new Animated.Value(0)).current;
+  const [slideAnim] = useState(() => new Animated.Value(screenHeight));
+  const [keyboardOffset] = useState(() => new Animated.Value(0));
   const { setEnabled } = useKeyboardController();
 
   const { pickAndUpload, isUploading, uploadProgress, uploadError } = useQuickImagePicker();
@@ -120,19 +121,20 @@ const Profile: React.FC = () => {
     loadCachedImage();
   }, [user?.pfp, previousPfpUrl]);
 
+  const pfp = user?.pfp;
   useFocusEffect(
     useCallback(() => {
       const checkProfileUpdate = async () => {
-        if (user?.pfp && previousPfpUrl && user.pfp !== previousPfpUrl) {
+        if (pfp && previousPfpUrl && pfp !== previousPfpUrl) {
           await invalidateCachedImage(previousPfpUrl);
-          const uri = await getCachedImageUri(user.pfp);
+          const uri = await getCachedImageUri(pfp);
           setCachedImageUri(uri);
-          setPreviousPfpUrl(user.pfp);
+          setPreviousPfpUrl(pfp);
         }
       };
 
       checkProfileUpdate();
-    }, [user?.pfp, previousPfpUrl])
+    }, [pfp, previousPfpUrl])
   );
 
   const handleResetPassword = async () => {
@@ -562,38 +564,40 @@ const Profile: React.FC = () => {
           refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={refreshUserData} />}>
           {renderHeader()}
 
-          {/* Menu Items - Grouped Card */}
-          <View className="px-4">
-            <ShadowBox
-              className="overflow-hidden rounded-2xl border border-gray-200/60 bg-white"
-              intensity="sm">
-              {profileList.map((item: any, index: number) =>
-                renderMenuItem(item, index, index === profileList.length - 1)
-              )}
-            </ShadowBox>
-          </View>
-
-          {/* Logout - Separated */}
-          <View className="mt-4 px-4">
-            <ShadowBox
-              className="overflow-hidden rounded-2xl border border-gray-200/60 bg-white"
-              intensity="sm"
-              interactive
-              onPress={handleLogout}
-              isDisabled={isLogoutLoading}>
-              <View className="flex-row items-center justify-between px-4 py-4">
-                <View className="flex-row items-center gap-x-3">
-                  <Feather name="log-out" size={20} color="#EF4444" />
-                  <Text className="font-pmedium text-[15px] text-red-500">Logout</Text>
-                </View>
-                {isLogoutLoading ? (
-                  <ActivityIndicator size="small" color="#EF4444" />
-                ) : (
-                  <Feather name="chevron-right" size={20} color="#FCA5A5" />
+          <AfterFirstPaint>
+            {/* Menu Items - Grouped Card */}
+            <View className="px-4">
+              <ShadowBox
+                className="overflow-hidden rounded-2xl border border-gray-200/60 bg-white"
+                intensity="sm">
+                {profileList.map((item: any, index: number) =>
+                  renderMenuItem(item, index, index === profileList.length - 1)
                 )}
-              </View>
-            </ShadowBox>
-          </View>
+              </ShadowBox>
+            </View>
+
+            {/* Logout - Separated */}
+            <View className="mt-4 px-4">
+              <ShadowBox
+                className="overflow-hidden rounded-2xl border border-gray-200/60 bg-white"
+                intensity="sm"
+                interactive
+                onPress={handleLogout}
+                isDisabled={isLogoutLoading}>
+                <View className="flex-row items-center justify-between px-4 py-4">
+                  <View className="flex-row items-center gap-x-3">
+                    <Feather name="log-out" size={20} color="#EF4444" />
+                    <Text className="font-pmedium text-[15px] text-red-500">Logout</Text>
+                  </View>
+                  {isLogoutLoading ? (
+                    <ActivityIndicator size="small" color="#EF4444" />
+                  ) : (
+                    <Feather name="chevron-right" size={20} color="#FCA5A5" />
+                  )}
+                </View>
+              </ShadowBox>
+            </View>
+          </AfterFirstPaint>
         </KeyboardAwareScrollView>
 
         {/* Password Reset Modal */}

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -28,7 +28,7 @@ const SegmentedControl: React.FC<SegmentedControlProps> = ({
   const [internalSelectedIndex, setInternalSelectedIndex] = useState<number>(0);
   const selectedIndex =
     controlledSelectedIndex !== undefined ? controlledSelectedIndex : internalSelectedIndex;
-  const translateValue = useRef(new Animated.Value(0)).current;
+  const [translateValue] = useState(() => new Animated.Value(0));
 
   const segmentWidth = (width - 32) / segments.length;
 

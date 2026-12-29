@@ -163,9 +163,8 @@ const AdhyayanBookingCancellation = () => {
       await refetch();
     } catch (error) {
       console.error('Error refreshing data:', error);
-    } finally {
-      setIsRefreshing(false);
     }
+    setIsRefreshing(false);
   };
 
   const renderItem = ({ item }: any) => {

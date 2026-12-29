@@ -1,9 +1,11 @@
 import React, { createContext, useContext, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Calendar, DateData } from 'react-native-calendars';
 import { Ionicons } from '@expo/vector-icons';
 import moment from 'moment';
+import StayDayCell from './StayDayCell';
 import { colors } from '../constants';
+import { withStableHandlers } from '../utils/withStableHandlers';
 import type { ClosedPeriod } from '../hooks/useClosedDates';
 import type { CustomCalenderProps } from './CustomCalender';
 
@@ -77,8 +79,6 @@ function StayDay({
     !(checkout && day === period.from && period.checkoutOnFirstDay);
   const endpoint = day === start || day === end;
   const inRange = !!(start && end && start < end && day >= start && day <= end);
-  const muted = past || unavailable;
-  const label = moment(day).format('dddd D MMMM YYYY');
   const onlyCheckout = range && !checkout && boundaryCheckout(periods, day, period);
   const info = onlyCheckout
     ? `Check out on ${moment(onlyCheckout).format('D MMMM')}`
@@ -88,46 +88,48 @@ function StayDay({
         ? messageFor(period)
         : '';
   return (
-    <Pressable
+    <StayDayCell
       testID={testID}
-      disabled={past}
-      accessibilityRole="button"
-      accessibilityLabel={info ? `${label}, ${info}` : label}
-      accessibilityState={{ disabled: past, selected: endpoint || inRange }}
-      onPress={() => onPress?.(date)}
-      className="h-12 w-full items-center justify-center active:opacity-60">
-      {inRange && (
-        <View
-          style={{
-            position: 'absolute',
-            height: 34,
-            left: day === start ? '50%' : 0,
-            right: day === end ? '50%' : 0,
-            backgroundColor: colors.orange,
-          }}
-        />
-      )}
-      {endpoint && (
-        <View
-          style={{
-            position: 'absolute',
-            width: 34,
-            height: 34,
-            borderRadius: 17,
-            backgroundColor: colors.orange,
-          }}
-        />
-      )}
-      <View className="h-10 w-10 items-center justify-center">
-        <Text
-          maxFontSizeMultiplier={1.35}
-          className={`text-base ${endpoint || inRange ? 'font-pmedium text-white' : state === 'disabled' ? 'font-pregular text-gray-300' : muted ? 'font-pregular text-gray-400' : 'font-pmedium text-gray-800'}`}>
-          {date.day}
-        </Text>
-      </View>
-    </Pressable>
+      date={day}
+      onPress={onPress}
+      past={past}
+      info={info}
+      selected={endpoint || inRange}
+      circle={endpoint}
+      bandLeft={inRange ? (day === start ? '50%' : 0) : undefined}
+      bandRight={inRange ? (day === end ? '50%' : 0) : undefined}
+      tone={
+        endpoint || inRange
+          ? 'selected'
+          : state === 'disabled'
+            ? 'outside'
+            : past || unavailable
+              ? 'muted'
+              : 'open'
+      }
+    />
   );
 }
+
+// Picking a date redraws only the days it touches, not the whole month.
+const MonthCalendar = withStableHandlers(Calendar);
+
+const calendarStyle = { paddingHorizontal: 0 };
+const calendarTheme = {
+  arrowColor: colors.orange,
+  arrowStyle: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  monthTextColor: colors.gray_900,
+  textMonthFontFamily: 'Poppins-SemiBold',
+  textDayHeaderFontFamily: 'Poppins-Medium',
+  textDayHeaderFontSize: 13,
+  textSectionTitleColor: colors.gray_500,
+  weekVerticalMargin: 0,
+};
 
 export default function StayCalendar({
   type,
@@ -178,7 +180,7 @@ export default function StayCalendar({
 
   return (
     <Selection.Provider value={{ range, start, end, minDate, periods }}>
-      <Calendar
+      <MonthCalendar
         initialDate={initial}
         minDate={minDate}
         disableArrowLeft={month <= minDate.slice(0, 7)}
@@ -187,22 +189,8 @@ export default function StayCalendar({
         onPressArrowRight={changeMonth}
         onDayPress={pick}
         dayComponent={StayDay}
-        style={{ paddingHorizontal: 0 }}
-        theme={{
-          arrowColor: colors.orange,
-          arrowStyle: {
-            minWidth: 44,
-            minHeight: 44,
-            alignItems: 'center',
-            justifyContent: 'center',
-          },
-          monthTextColor: colors.gray_900,
-          textMonthFontFamily: 'Poppins-SemiBold',
-          textDayHeaderFontFamily: 'Poppins-Medium',
-          textDayHeaderFontSize: 13,
-          textSectionTitleColor: colors.gray_500,
-          weekVerticalMargin: 0,
-        }}
+        style={calendarStyle}
+        theme={calendarTheme}
       />
       {(notice || oneNightBeforeUtsav) && (
         <View className="mt-2 flex-row items-center gap-x-2 px-2">

@@ -90,6 +90,16 @@ const EventBooking = () => {
   const router: any = useRouter();
   const tabBarPadding = useTabBarPadding();
 
+  const [selectedItem, setSelectedItem] = useState<any>(null);
+  const [packages, setPackages] = useState<any[]>([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isModalVisible, setIsModalVisible] = useState(false);
+  const [selectedChip, setSelectedChip] = useState('Self');
+  const [selfForm, setSelfForm] = useState(INITIAL_SELF_FORM);
+  const [guestForm, setGuestForm] = useState(INITIAL_GUEST_FORM);
+  const [mumukshuForm, setMumukshuForm] = useState(INITIAL_MUMUKSHU_FORM);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
   useEffect(() => {
     setIsSubmitting(false);
   }, []);
@@ -99,11 +109,6 @@ const EventBooking = () => {
   const updateMumukshuBooking = useBookingStore((state) => state.updateMumukshuBooking);
   const setGuestInfo = useBookingStore((state) => state.setGuestInfo);
   const setMumukshuInfo = useBookingStore((state) => state.setMumukshuInfo);
-
-  const [selectedItem, setSelectedItem] = useState<any>(null);
-  const [packages, setPackages] = useState<any[]>([]);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isModalVisible, setIsModalVisible] = useState(false);
 
   const toggleModal = () => {
     setIsModalVisible((prev) => {
@@ -119,8 +124,6 @@ const EventBooking = () => {
       return next;
     });
   };
-
-  const [selectedChip, setSelectedChip] = useState('Self');
 
   // Reset transient UI state when the screen regains focus to avoid stale modals/forms causing issues
   useFocusEffect(
@@ -139,8 +142,6 @@ const EventBooking = () => {
     setSelectedChip(chip);
   };
 
-  const [selfForm, setSelfForm] = useState(INITIAL_SELF_FORM);
-
   const isSelfFormValid = () => {
     return (
       selfForm.package &&
@@ -148,8 +149,6 @@ const EventBooking = () => {
       !(selfForm.arrival === ARRIVAL[0].key && (!selfForm.carno || selfForm.carno.length !== 10))
     );
   };
-
-  const [guestForm, setGuestForm] = useState(INITIAL_GUEST_FORM);
 
   const addGuestForm = () => {
     setGuestForm((prev) => ({
@@ -209,8 +208,6 @@ const EventBooking = () => {
         );
     });
   };
-
-  const [mumukshuForm, setMumukshuForm] = useState(INITIAL_MUMUKSHU_FORM);
 
   const addMumukshuForm = () => {
     setMumukshuForm((prev) => ({
@@ -392,7 +389,85 @@ const EventBooking = () => {
     </View>
   );
 
-  const [isRefreshing, setIsRefreshing] = useState(false);
+  const list = (
+    <SectionList
+      // Tall cards: a few fill the screen, and adding them two at a time keeps scrolling smooth.
+      initialNumToRender={4}
+      maxToRenderPerBatch={2}
+      updateCellsBatchingPeriod={16}
+      className="flex-grow-1"
+      contentContainerStyle={{
+        paddingHorizontal: 16,
+        paddingTop: 8,
+        paddingBottom: tabBarPadding,
+      }}
+      sections={data?.pages?.flatMap((page: any) => page) || []}
+      showsVerticalScrollIndicator={false}
+      stickySectionHeadersEnabled={false}
+      nestedScrollEnabled={true}
+      renderItem={renderItem}
+      keyExtractor={(item) =>
+        item?.utsav_id != null ? String(item.utsav_id) : String(item?.id ?? '0')
+      }
+      renderSectionHeader={renderSectionHeader}
+      ListEmptyComponent={() => (
+        <View className="h-full flex-1 items-center justify-center pt-40">
+          {isError ? (
+            <View className="items-center justify-center px-6">
+              <Text className="mb-2 text-center text-lg font-semibold text-gray-800">
+                Oops! Something went wrong
+              </Text>
+              <Text className="mb-6 text-center text-gray-600">
+                Unable to load content. Please check your connection and try again.
+              </Text>
+              <TouchableOpacity
+                onPress={() => {
+                  refetch();
+                }}
+                className="rounded-lg bg-secondary px-6 py-3"
+                activeOpacity={0.7}>
+                <Text className="font-semibold text-white">Try Again</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <CustomEmptyMessage message={'No upcoming Utsavs at this moment!'} />
+          )}
+        </View>
+      )}
+      ListFooterComponent={() => (
+        <View>
+          {renderFooter()}
+          {isFetchingNextPage && isError && (
+            <View className="items-center py-4">
+              <Text className="mb-3 text-red-500">Failed to load more items</Text>
+              <TouchableOpacity
+                onPress={() => fetchNextPage()}
+                className="rounded bg-red-500 px-4 py-2"
+                activeOpacity={0.7}>
+                <Text className="font-medium text-white">Retry</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+      )}
+      onEndReachedThreshold={0.1}
+      onEndReached={() => {
+        if (hasNextPage && !isFetchingNextPage && !isError) {
+          fetchNextPage();
+        }
+      }}
+      refreshControl={
+        <RefreshControl
+          refreshing={isRefreshing || false}
+          onRefresh={async () => {
+            setIsRefreshing(true);
+            await refetch();
+            setIsRefreshing(false);
+          }}
+        />
+      }
+    />
+  );
 
   return (
     <View className="mt-3 w-full flex-1">
@@ -810,79 +885,7 @@ const EventBooking = () => {
         </SafeAreaView>
       </Modal>
 
-      <SectionList
-        className="flex-grow-1"
-        contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingTop: 8,
-          paddingBottom: tabBarPadding,
-        }}
-        sections={data?.pages?.flatMap((page: any) => page) || []}
-        showsVerticalScrollIndicator={false}
-        stickySectionHeadersEnabled={false}
-        nestedScrollEnabled={true}
-        renderItem={renderItem}
-        keyExtractor={(item) =>
-          item?.utsav_id != null ? String(item.utsav_id) : String(item?.id ?? '0')
-        }
-        renderSectionHeader={renderSectionHeader}
-        ListEmptyComponent={() => (
-          <View className="h-full flex-1 items-center justify-center pt-40">
-            {isError ? (
-              <View className="items-center justify-center px-6">
-                <Text className="mb-2 text-center text-lg font-semibold text-gray-800">
-                  Oops! Something went wrong
-                </Text>
-                <Text className="mb-6 text-center text-gray-600">
-                  Unable to load content. Please check your connection and try again.
-                </Text>
-                <TouchableOpacity
-                  onPress={() => {
-                    refetch();
-                  }}
-                  className="rounded-lg bg-secondary px-6 py-3"
-                  activeOpacity={0.7}>
-                  <Text className="font-semibold text-white">Try Again</Text>
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <CustomEmptyMessage message={'No upcoming Utsavs at this moment!'} />
-            )}
-          </View>
-        )}
-        ListFooterComponent={() => (
-          <View>
-            {renderFooter()}
-            {isFetchingNextPage && isError && (
-              <View className="items-center py-4">
-                <Text className="mb-3 text-red-500">Failed to load more items</Text>
-                <TouchableOpacity
-                  onPress={() => fetchNextPage()}
-                  className="rounded bg-red-500 px-4 py-2"
-                  activeOpacity={0.7}>
-                  <Text className="font-medium text-white">Retry</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-          </View>
-        )}
-        onEndReachedThreshold={0.1}
-        onEndReached={() => {
-          if (hasNextPage && !isFetchingNextPage && !isError) {
-            fetchNextPage();
-          }
-        }}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing || false}
-            onRefresh={async () => {
-              setIsRefreshing(true);
-              await refetch();
-              setIsRefreshing(false);
-            }}
-          />
-        }
-      />
+      {list}
     </View>
   );
 };

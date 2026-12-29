@@ -1,5 +1,6 @@
 import { ActivityIndicator, Text, TouchableOpacity } from 'react-native';
 import React, { FC } from 'react';
+import { withStableHandlers } from '../utils/withStableHandlers';
 
 interface CustomButtonProps {
   text: string;
@@ -77,4 +78,4 @@ const CustomButton: FC<CustomButtonProps> = ({
   );
 };
 
-export default CustomButton;
+export default withStableHandlers(CustomButton);

@@ -6,6 +6,7 @@ import { useAuthStore } from '@/src/stores';
 import { status } from '@/src/constants';
 import { FontAwesome5 } from '@expo/vector-icons';
 import PageHeader from '@/src/components/PageHeader';
+import AfterFirstPaint from '@/src/components/AfterFirstPaint';
 import handleAPICall from '@/src/utils/HandleApiCall';
 import { wifiCache } from '@/src/utils/wifiCache';
 import CustomErrorMessage from '@/src/components/CustomErrorMessage';
@@ -305,7 +306,7 @@ const Wifi = () => {
             <CustomErrorMessage errorTitle="An Error Occurred" errorMessage={error?.message || "Failed to load WiFi details."} />
           </View>
         ) : (
-          <>
+          <AfterFirstPaint>
             <PermanentWifiSection
               data={permanentWifiData}
               isLoading={isPermanentLoading}
@@ -328,7 +329,7 @@ const Wifi = () => {
                 onGenerateCode={handleGenerateCode}
               />
             )}
-          </>
+          </AfterFirstPaint>
         )}
       </ScrollView>
 
