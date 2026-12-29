@@ -1,0 +1,72 @@
+# What GitHub can check about the app on every push to a pull request: names, types, mistakes made before, the addresses
+# it asks the backend for, and that it builds. The phones run on a Mac before the push (npm run check); that result
+# arrives here as "phones".
+name: Checks
+
+on:
+  pull_request:
+    branches: [main]
+  push: # temporary, to prove it runs
+    branches: [ci/e2e]
+
+# A new push to the same pull request replaces the run in progress.
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.0
+        env: { MYSQL_ROOT_PASSWORD: root }
+        ports: ['3306:3306']
+        options: --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot" --health-interval=5s --health-timeout=5s --health-retries=20
+    # Throwaway values. No real secret belongs in this file.
+    env:
+      E2E_MYSQL_PORT: 3306
+      E2E_MYSQL_PASSWORD: root
+      AASHRAY_BACKEND: ${{ github.workspace }}/backend
+
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+
+      # A change that needs both sides has the same branch name in both projects. Otherwise the backend's dev is used.
+      - name: Pick the backend branch
+        id: backend
+        env: { BRANCH: "${{ github.head_ref || github.ref_name }}" }
+        run: |
+          git ls-remote --exit-code --heads https://github.com/SRATRC/aashray-backend "refs/heads/$BRANCH" > /dev/null || BRANCH=dev
+          echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with: { repository: SRATRC/aashray-backend, ref: "${{ steps.backend.outputs.ref }}", path: backend, persist-credentials: false }
+
+      # The version the store builds use (eas.json).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: backend
+
+      - name: Names, types and old mistakes
+        run: npm run check:lint
+      - name: The backend has every address the app asks for
+        if: ${{ !cancelled() }}
+        run: npm run check:addresses
+      - name: The app builds for iPhone and Android
+        if: ${{ !cancelled() }}
+        run: |
+          npx expo export:embed --platform ios --dev false --entry-file node_modules/expo-router/entry.js --bundle-output /tmp/ios.js &
+          npx expo export:embed --platform android --dev false --entry-file node_modules/expo-router/entry.js --bundle-output /tmp/android.js
+          wait %1

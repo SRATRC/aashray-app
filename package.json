@@ -11,7 +11,13 @@
     "format": "eslint \"**/*.{js,jsx,ts,tsx}\" --fix && prettier \"**/*.{js,jsx,ts,tsx,json}\" --write",
     "web": "expo start --web",
     "lint:undef": "eslint --no-eslintrc -c .eslintrc.undef.json --ext .js,.jsx src \"*.js\"",
-    "lint:guards": "eslint \"src/app/**/_layout.*\""
+    "lint:guards": "eslint \"src/app/**/_layout.*\"",
+    "check": "node e2e/run.mjs",
+    "check:lint": "node e2e/lint/run.mjs",
+    "check:addresses": "node e2e/addresses.mjs",
+    "speed": "node e2e/speed.mjs",
+    "check:push": "node e2e/push.mjs",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
     "@expo/metro-runtime": "~58.0.15",

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Lets a push through only when the phone tests it needs have passed. See e2e/README.md.
+exec node "$(git rev-parse --show-toplevel)/e2e/push.mjs" --hook
