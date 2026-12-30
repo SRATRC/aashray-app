@@ -27,6 +27,13 @@ export function passOf(code, platform, f) {
   return { why };
 }
 
+/** What a new pass is compared with: the main branch's pass, and the last one nobody had anything against. */
+export function earlier(before, code, platform, f) {
+  const main = before && passOf(before, platform, f).pass;
+  const last = all(platform, f.slug).find((p) => p.test === code.files[f.file]?.rest && !p.looks?.length && !p.harder);
+  return [...new Set([main, last].filter(Boolean))];
+}
+
 const same = (a, b) => a.everything === b.everything && a.test === b.test && hash(JSON.stringify(a.uses)) === hash(JSON.stringify(b.uses));
 export function savePass(platform, f, pass) {
   const list = [pass, ...all(platform, f.slug).filter((p) => !same(p, pass))];

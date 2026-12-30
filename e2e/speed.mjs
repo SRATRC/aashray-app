@@ -121,26 +121,29 @@ async function race(platform, apps, names) {
     for (let i = 0; i < 12; i++) {
       await press();
       const now = await sum();
-      if (now > wanted * 0.88 && now < wanted * 1.12) return say(`  ${PHONES[platform]}: slowed down ${(now / free).toFixed(1)} times.`);
+      if (now > wanted * 0.88 && now < wanted * 1.12) return say(`  ${PHONES[platform]}: slowed down ${(now / free).toFixed(1)} times: work of ${Math.round(free)} ms takes ${Math.round(now)}.`);
       await release();
       hold = Math.round(Math.min(20000, Math.max(300, hold * ((wanted - free) / Math.max(now - free, 5)) ** 0.7)));
     }
     throw new Error(`Could not slow the ${PHONES[platform]} down evenly. Close heavy programs and try again.`);
   };
-  /** One version once through these parts. */
-  const lap = async (version, list) => {
+  /** One version through these parts, so many times over. A step can be left out by its key. */
+  const lap = async (version, list, times = 1, leaveOut = () => false) => {
     await lane.phone.install(apps[version]);
     await begin(lane, { slug: 'speed', options: { as: 'asha', before: busyMember } }, me);
     for (let i = 0; !lane.started; i++) if (i > 200) throw new Error('the app did not start'); else await wait(100);
     await wait(5000);
     await slowDown();
+    const steps = [];
+    for (let round = 0; round < times; round++)
+      for (const n of list) steps.push(['section', `${n}#${round}`], ...parts[n].filter((s) => !leaveOut(`${n} | ${s.filter((x) => x !== undefined).slice(0, 3).join(' ')}`, s[0])));
     try {
-      const rows = await ask({ steps: list.flatMap((n) => [['section', n], ...parts[n]]) }, 'done');
-      const times = {};
-      return rows.map((r) => {
-        const key = `${r.section} | ${r.step}`;
-        times[key] = (times[key] || 0) + 1;
-        return { ...r, key: times[key] > 1 ? `${key} (${times[key]})` : key };
+      const seen = {};
+      return (await ask({ steps }, 'done')).map((r) => {
+        const [section, round] = r.section.split('#');
+        const key = `${section} | ${r.step}`;
+        const nth = (seen[key + round] = (seen[key + round] || 0) + 1);
+        return { ...r, version, key: nth > 1 ? `${key} (${nth})` : key };
       });
     } finally {
       await release();
@@ -148,18 +151,29 @@ async function race(platform, apps, names) {
   };
   try {
     const list = Object.keys(parts).filter((n) => !names.length || names.some((w) => n.toLowerCase().includes(w)));
-    const laps = [];
+    const rows = [];
     // In turn, and the other way round the second time, so a Mac that gets warmer or busier treats both the same.
-    for (const version of ['was', 'now', 'now', 'was']) laps.push({ version, rows: await lap(version, list) });
-    let found = compare(laps);
-    // What looks slower is measured once more by itself, so that one busy moment of the Mac is never blamed on the code.
-    const again = [...new Set(found.slower.map((s) => s.key.split(' | ')[0]))];
-    if (again.length) {
-      say(`  ${PHONES[platform]}: measuring ${again.join(', ')} once more.`);
-      for (const version of ['now', 'was']) laps.push({ version, rows: await lap(version, again) });
-      found = compare(laps);
+    for (const version of ['was', 'now', 'now', 'was']) rows.push(...(await lap(version, list)));
+    const all = gather(rows);
+    // Two times say little: one busy moment of the Mac looks like slow code, and slow code hides behind one. So whatever may be slower
+    // is measured again by itself, six times for each version, and only those new numbers count. What is left has to hold a second time.
+    let doubt = all.filter(maySlower);
+    for (let turn = 0; turn < 2 && doubt.length; turn++) {
+      const again = [...new Set(doubt.map((x) => x.key.split(' | ')[0]))];
+      say(`  ${PHONES[platform]}: measuring ${again.join(', ')} again${turn ? ', to be sure' : ''}.`);
+      const scrolled = new Set(doubt.filter((x) => x.scroll).map((x) => x.key.replace(/ \(\d+\)$/, '')));
+      const fresh = [];
+      for (const version of ['now', 'was', 'was', 'now']) fresh.push(...(await lap(version, again, 3, (key, kind) => kind === 'scroll' && !scrolled.has(key))));
+      const known = new Set(doubt.map((x) => x.key));
+      const better = gather(fresh);
+      for (const x of better) if (known.has(x.key)) Object.assign(all.find((a) => a.key === x.key), { was: x.was, now: x.now });
+      doubt = better.filter((x) => known.has(x.key) && isSlower(x));
     }
-    return { platform, ...found };
+    return {
+      platform, all, slower: doubt,
+      broken: all.filter((x) => x.errors.now.length),
+      slow: all.filter((x) => x.now.length && middle(x.now) > 2 * limit(x)).sort((a, b) => middle(b.now) / limit(b) - middle(a.now) / limit(a))
+    };
   } finally {
     await release().catch(() => {});
     await lane.close().catch(() => {});
@@ -167,30 +181,36 @@ async function race(platform, apps, names) {
 }
 
 const scrolls = (r) => r.kind === 'scroll' || r.kind === 'still';
-/** What a member feels: how long until the app answers, or how much a scroll stutters. */
-const felt = (r) => (scrolls(r) ? (r.late / Math.max(r.ms, 1)) * 1000 : r.waited + (r.worst > 25 ? r.worst : 0));
+/**
+ * What a member feels: how long until the app answers, or how much a scroll stutters. An Android phone often shows a first frame and only
+ * then does the work, so the longest time the code was busy counts too.
+ */
+const felt = (r) => (scrolls(r) ? (r.late / Math.max(r.ms, 1)) * 1000 : Math.max(r.waited, r.code) + (r.worst > 25 ? r.worst : 0));
 const middle = (a) => [...a].sort((x, y) => x - y)[Math.floor((a.length - 1) / 2)];
+const limit = (x) => (x.scroll ? FELT.scroll : FELT.wait);
 
-function compare(laps) {
+/** Every time of every step, for both versions. */
+function gather(rows) {
   const all = new Map();
-  for (const { version, rows } of laps)
-    for (const r of rows) {
-      if (r.note) continue;
-      const x = all.get(r.key) || { key: r.key, scroll: scrolls(r), was: [], now: [], errors: { was: [], now: [] } };
-      if (r.error) x.errors[version].push(r.error);
-      else x[version].push(felt(r));
-      all.set(r.key, x);
-    }
-  const list = [...all.values()];
-  const limit = (x) => (x.scroll ? FELT.scroll : FELT.wait);
-  return {
-    all: list,
-    broken: list.filter((x) => x.errors.now.length),
-    // Every time slower than the slowest time before, by more than chance, and slow enough to feel.
-    slower: list.filter((x) => x.was.length && x.now.length && Math.min(...x.now) > Math.max(...x.was) * 1.2 + (x.scroll ? 6 : 35) && middle(x.now) > limit(x)),
-    faster: list.filter((x) => x.was.length && x.now.length && Math.max(...x.now) * 1.2 + (x.scroll ? 6 : 35) < Math.min(...x.was) && middle(x.was) > limit(x)),
-    slow: list.filter((x) => x.now.length && middle(x.now) > 2 * limit(x)).sort((a, b) => middle(b.now) / limit(b) - middle(a.now) / limit(a))
-  };
+  for (const r of rows) {
+    if (r.note) continue;
+    const x = all.get(r.key) || { key: r.key, scroll: scrolls(r), was: [], now: [], errors: { was: [], now: [] } };
+    if (r.error) x.errors[r.version].push(r.error);
+    else x[r.version].push(felt(r));
+    all.set(r.key, x);
+  }
+  return [...all.values()];
+}
+
+const more = (x, now, was) => now > limit(x) && now > was * 1.15 + (x.scroll ? 4 : 20);
+/** Worth a second look: by its best time or on average. */
+const maySlower = (x) => x.was.length && x.now.length && (more(x, Math.min(...x.now), Math.min(...x.was)) || more(x, average(x.now), average(x.was)));
+const average = (a) => a.reduce((n, v) => n + v, 0) / a.length;
+/** Slower in the middle, and in nearly every pair of one time now and one time before. */
+function isSlower(x) {
+  if (!x.was.length || !x.now.length || !more(x, middle(x.now), middle(x.was))) return false;
+  const pairs = x.now.flatMap((n) => x.was.map((w) => n > w));
+  return pairs.filter(Boolean).length >= pairs.length * 0.85;
 }
 
 const line = (x) => `  ${x.key}: ${x.was.length ? `${Math.round(middle(x.was))} → ` : ''}${Math.round(middle(x.now))} ms${x.scroll ? ' of stutter a second' : ''}`;
@@ -200,7 +220,7 @@ async function main() {
   const names = args.filter((a) => !a.startsWith('--') && !/^[0-9a-f]{7,40}$/.test(a)).map((a) => a.toLowerCase());
   const commit = git('rev-parse', args.find((a) => /^[0-9a-f]{7,40}$/.test(a)) || released());
   const code = readCode();
-  say(`This code against ${git('log', '-1', '--format=%h, %s (%ad)', '--date=short', commit)}. About 25 minutes, both phones at the same time.`);
+  say(`This code against ${git('log', '-1', '--format=%h, %s (%ad)', '--date=short', commit)}. 25 to 45 minutes, both phones at the same time.`);
   const { stayAwake } = await import('./lib/phones.mjs');
   stayAwake();
   process.env.E2E_ANIMATIONS = '1'; // members have them on
@@ -216,7 +236,6 @@ async function main() {
     say(`\n${PHONES[r.platform]}: ${r.all.length} things measured.`);
     if (r.broken.length) say(`Could not be done:\n${r.broken.map((x) => `  ${x.key}: ${x.errors.now[0]}${x.errors.was.length ? ' (also in the old version, so the step itself needs a look)' : ''}`).join('\n')}`);
     if (r.slower.length) say(`Slower than before:\n${r.slower.map(line).join('\n')}`);
-    if (r.faster.length) say(`Faster than before:\n${r.faster.map(line).join('\n')}`);
     if (r.slow.length) say(`Slow, now or already before:\n${r.slow.slice(0, 8).map(line).join('\n')}`);
     if (!r.broken.length && !r.slower.length) say('Nothing got slower.');
     if (r.broken.length || r.slower.length) bad++;

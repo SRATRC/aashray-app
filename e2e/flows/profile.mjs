@@ -71,7 +71,6 @@ flow('Profile: changes the details and saves them, after an empty name is refuse
 });
 
 flow('Profile: shows the credits, explains them, and has a QR page', { as: 'pooja' }, async (me) => {
-  const { pooja } = me.world.people;
   await profile(me);
   await me.see('Available Credits', /5,?000/, /600/, /900/, /1,?500/);
   await me.picture('credits');
@@ -102,8 +101,8 @@ flow('Profile: no transactions, a list that does not load, then every kind of st
   // Newest first: the nine kinds, then nine older ones that only the second page holds.
   for (let i = 0; i < 18; i++) {
     await me.db(
-      "INSERT INTO transactions (cardno, bookingid, category, amount, discount, description, status, updatedBy, createdAt, updatedAt) VALUES (?, ?, ?, ?, 0, '', ?, 'USER', NOW() - INTERVAL ? MINUTE, NOW())",
-      [asha.cardno, `t${i}`, categories[i % 9], 100 + i, statuses[i % 9], i + 1]
+      "INSERT INTO transactions (cardno, bookingid, category, amount, discount, description, status, updatedBy, createdAt, updatedAt) VALUES (?, ?, ?, ?, 0, '', ?, 'USER', ? - INTERVAL ? MINUTE, NOW())",
+      [asha.cardno, `t${i}`, categories[i % 9], 100 + i, statuses[i % 9], `${me.day(0)} 04:30:00`, i + 1] // the page shows the time, so it is the same every run
     );
   }
   await me.network('down', { match: 'transactions' });

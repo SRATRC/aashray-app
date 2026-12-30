@@ -8,13 +8,13 @@
 //   npm run check -- --untested      the buttons and functions no test has ever run
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import { changedFunctions, readCode, usedBy } from './lib/code.mjs';
 import { CACHE, HERE, NODE, OUT, git, hot, run, say, wait } from './lib/common.mjs';
 import { compare } from './lib/looks.mjs';
 import { isRelease, tellIfPushed } from './push.mjs';
 import { forgetRequests, requestsFolder, saveRequests } from './lib/requests.mjs';
-import { acceptLooks, lintPassed, passOf, saveLint, savePass, saveTests, secondsOf, speedPassed } from './lib/store.mjs';
+import { acceptLooks, earlier, lintPassed, passOf, saveLint, savePass, saveTests, secondsOf, speedPassed } from './lib/store.mjs';
 
 const args = process.argv.slice(2);
 const has = (x) => args.includes(`--${x}`);
@@ -131,7 +131,7 @@ async function onPhone(platform, queue, code, before, results) {
         if (r.ok) r.shaky = first.split('\n')[0];
       }
       results.push(r);
-      if (r.ok) keep(platform, f, r, code, before);
+      if (r.ok) await keep(platform, f, r, code, before, () => runFlow(lane, f));
       if (r.ok && !r.known && !process.env.E2E_DAY && (platform === 'ios' || f.options.only)) r.asked = await saveRequests(lane, f, r.requests).catch((e) => say(`    (its requests were not saved: ${e.message.split('\n')[0]})`));
       say(`${r.known ? '!' : r.ok ? (r.shaky ? '~' : '✓') : '✗'} ${PHONES[platform].padEnd(7)} ${f.name}  ${r.seconds}s${r.looks?.length ? `  looks different: ${r.looks.map((l) => l.label).join(', ')}` : ''}${r.shaky ? `  only passed the second time: ${r.shaky}` : ''}${r.known ? `  known: ${r.known}` : ''}`);
       if (!r.ok) say(`${r.error.split('\n').map((l) => `    ${l}`).join('\n')}${r.see ? `\n    ${r.see}` : ''}`);
@@ -141,31 +141,49 @@ async function onPhone(platform, queue, code, before, results) {
   }
 }
 
-/** Remembers a pass, and compares its pictures with the ones from the main branch. */
-function keep(platform, f, r, code, before) {
+/** Remembers a pass, and compares its pictures with the ones from before. */
+async function keep(platform, f, r, code, before, again) {
   const { uses, missing } = usedBy(code, Object.keys(r.runs).filter((id) => !id.includes('?ctx='))) /* expo-router's list of screens is no file */;
   if (missing.length) say(`    (unknown functions: ${missing.slice(0, 3).join(', ')})`);
-  const old = before && passOf(before, platform, f).pass;
-  const from = path.join(OUT, 'pictures', platform);
+  const old = earlier(before, code, platform, f);
   const pictures = path.join(CACHE, 'pictures', platform, `${f.slug}-${Date.now()}`);
-  r.looks = [];
-  for (const file of fs.existsSync(from) ? fs.readdirSync(from).filter((x) => x.startsWith(`${f.slug}--`)) : []) {
-    const label = file.slice(f.slug.length + 2, -4);
-    fs.mkdirSync(pictures, { recursive: true });
-    fs.copyFileSync(path.join(from, file), path.join(pictures, `${label}.png`));
-    const was = old?.pictures && path.join(old.pictures, `${label}.png`);
-    if (!was || !fs.existsSync(was)) continue;
-    const drawn = path.join(OUT, 'looks', `${platform}--${file}`);
-    fs.mkdirSync(path.dirname(drawn), { recursive: true });
-    const share = compare(was, path.join(pictures, `${label}.png`), drawn);
-    if (share) r.looks.push({ label, share, see: drawn });
+  const second = path.join(OUT, 'again', platform);
+  const shots = takeOver(platform, f, pictures);
+  const different = (second) =>
+    shots.flatMap((label) => {
+      const drawn = path.join(OUT, 'looks', `${platform}--${f.slug}--${label}.png`);
+      fs.mkdirSync(path.dirname(drawn), { recursive: true });
+      const now = path.join(pictures, `${label}.png`);
+      const known = old.map((p) => p.pictures && path.join(p.pictures, `${label}.png`)).filter((x) => x && fs.existsSync(x));
+      const shares = known.map((was) => compare(was, now, drawn, second && fs.existsSync(path.join(second, `${label}.png`)) ? path.join(second, `${label}.png`) : undefined));
+      if (!shares.every(Boolean)) fs.rmSync(drawn, { force: true });
+      return shares.length && shares.every(Boolean) ? [{ label, share: Math.min(...shares), see: drawn }] : [];
+    });
+  r.looks = different();
+  // A time on the screen differs in every run. A second run shows what is only that.
+  if (r.looks.length && (await again()).ok) {
+    takeOver(platform, f, second);
+    r.looks = different(second);
   }
   // The same steps should not make the app work much harder: a list that draws every row again for each letter typed feels slow on a cheap phone.
-  if (old?.runs) r.harder = Object.entries(r.runs).filter(([id, n]) => n > 300 && n > 2 * (old.runs[id] ?? n)).map(([id, n]) => ({ id, n, was: old.runs[id] })).sort((a, b) => b.n - a.n);
+  const were = (id) => Math.max(0, ...old.map((p) => p.runs?.[id] ?? 0)) || undefined;
+  r.harder = Object.entries(r.runs).filter(([id, n]) => n > 300 && n > 2 * (were(id) ?? n)).map(([id, n]) => ({ id, n, was: were(id) })).sort((a, b) => b.n - a.n);
   if (process.env.E2E_DAY) return; // another day is an extra look, not the normal check
   savePass(platform, f, {
     when: new Date().toISOString(), everything: code.everything, test: code.files[f.file].rest, uses, runs: r.runs, seconds: r.seconds,
     looks: r.looks, harder: r.harder?.length ? r.harder : undefined, pictures: fs.existsSync(pictures) ? pictures : null, shaky: r.shaky
+  });
+}
+
+/** Moves the pictures of the last run to this folder, and says which there are. */
+function takeOver(platform, f, to) {
+  const from = path.join(OUT, 'pictures', platform);
+  const files = fs.existsSync(from) ? fs.readdirSync(from).filter((x) => x.startsWith(`${f.slug}--`)) : [];
+  if (files.length) fs.mkdirSync(to, { recursive: true });
+  return files.map((file) => {
+    const label = file.slice(f.slug.length + 2, -4);
+    fs.renameSync(path.join(from, file), path.join(to, `${label}.png`));
+    return label;
   });
 }
 
@@ -192,9 +210,9 @@ function report(code, before, flows, results, linted) {
   forgetRequests(flows);
   if (results.some((r) => r.asked)) say(`\nThe app now asks the server something new. Commit ${requestsFolder} together with your change.`);
   if (shaky.length) say(`\nOnly passed the second time. Look at these before they become real: ${shaky.map((r) => r.name).join(', ')}`);
-  if (looks.length) say(`\n${looks.length} screens look different from the main branch. Before is on the left, now on the right:\n${looks.map((l) => `  ${l}`).join('\n')}\nIf that is what you wanted: npm run check -- --looks-right`);
+  if (looks.length) say(`\n${looks.length} screens look different. Before is on the left, now on the right:\n${looks.map((l) => `  ${l}`).join('\n')}\nIf that is what you wanted: npm run check -- --looks-right`);
   const harder = results.flatMap((r) => (r.harder || []).map((h) => ({ ...h, in: `${r.name} (${PHONES[r.platform]})` })));
-  if (harder.length) say(`\nThe app works much harder than on the main branch, which members feel as lag:\n${harder.slice(0, 10).map((h) => `  ${h.id.replace('#', '  ')} ran ${h.n} times, was ${h.was}: ${h.in}`).join('\n')}\nIf that cannot be helped: npm run check -- --looks-right`);
+  if (harder.length) say(`\nThe app works much harder than before, which members feel as lag:\n${harder.slice(0, 10).map((h) => `  ${h.id.replace('#', '  ')} ran ${h.n} times, was ${h.was}: ${h.in}`).join('\n')}\nIf that cannot be helped: npm run check -- --looks-right`);
   const left = Object.keys(PHONES).flatMap((p) => flows.filter((f) => runsOn(f, p) && !passOf(code, p, f).pass));
   if (bad.length) return fail(`\n${bad.length} failed: ${bad.map((r) => `${r.name} (${PHONES[r.platform]})`).join(', ')}\nPictures and steps: ${path.join(OUT, 'failures')}`);
   if (!linted.ok) return fail('');
