@@ -6,13 +6,14 @@ const rooms = (me, ...people) =>
   me.db('SELECT b.cardno, b.bookedBy, b.roomno, b.nights, b.status, t.amount, t.status paid FROM room_booking b LEFT JOIN transactions t ON t.bookingid = b.bookingid AND t.category = ? WHERE b.cardno IN (?) AND b.checkin >= ? ORDER BY b.cardno, b.checkin', ['room', people, '2027-01-12']);
 
 /** Types into the next empty phone field, then puts the number pad away by tapping the heading above it. */
-async function number(me, placeholder, phone, heading) {
-  await tapMiddle(me, placeholder);
+async function enterPhone(me, placeholder, phone, heading) {
+  await tapMiddle(me, { text: placeholder, below: heading }); // Android also finds the hint behind a filled field
+  await me.wait(1500); // the form moves when the keyboard opens
   await me.steps({ inputText: phone });
   await (me.ios ? me.tap(heading) : hideKeyboard(me));
 }
-const mumukshu = (me, n, phone) => number(me, "Enter Mumukshu's Phone Number", phone, `Details for Mumukshu - ${n}`);
-const guest = (me, n, phone) => number(me, 'Enter Guest Phone Number', phone, `Details for Guest - ${n}`);
+const mumukshu = (me, n, phone) => enterPhone(me, "Enter Mumukshu's Phone Number", phone, `Details for Mumukshu - ${n}`);
+const guest = (me, n, phone) => enterPhone(me, 'Enter Guest Phone Number', phone, `Details for Guest - ${n}`);
 
 /** Takes the second person off again. The icon is only found where it is when the page is scrolled to its end. */
 async function removeSecond(me, heading) {
@@ -24,7 +25,8 @@ async function removeSecond(me, heading) {
 
 /** Replaces the number while the pad is still up. */
 async function retype(me, placeholder, wrong, right, expected, heading) {
-  await tapMiddle(me, placeholder);
+  await tapMiddle(me, { text: placeholder, below: heading });
+  await me.wait(1500); // the form moves when the keyboard opens
   await me.steps({ inputText: wrong });
   await me.see(expected);
   await me.steps({ eraseText: 12 }, { inputText: right });
@@ -38,17 +40,9 @@ async function tick(me, field, ...names) {
   await me.tap(new RegExp(`Select \\(${names.length}\\)`));
 }
 
-/** Back to multi-day booking with a clean form. The page keeps its place, so bring the switch out from under the header. */
-async function multiDayAgain(me) {
-  await me.tab('Home');
-  await book(me, 'Raj Sharan');
-  await me.swipe('50%,30%', '50%,90%');
-  await me.swipe('50%,30%', '50%,90%');
-  await me.tap('Select Dates');
-}
 
-flow('Books two other Mumukshus, with an Adhyayan, food and travel for both', {}, async (me) => {
-  const { asha, dev, kishor } = me.world.people;
+flow('One-day visits for a Mumukshu and a guest, after taking a second person off', {}, async (me) => {
+  const { asha, kishor, tara } = me.world.people;
   await book(me, 'Raj Sharan');
   await me.tap('One Day Visit');
   await me.pick(1);
@@ -56,15 +50,30 @@ flow('Books two other Mumukshus, with an Adhyayan, food and travel for both', {}
   await mumukshu(me, 1, kishor.phone);
   await me.see(/Kishor Shah/);
   await me.press("Add More Mumukshu's");
-  await me.see('Details for Mumukshu - 2');
   await removeSecond(me, 'Details for Mumukshu - 2');
   await me.press('Book Now');
   await me.see('Booking Successful');
   await me.tap('OK');
-  const visit = await rooms(me, kishor.cardno);
-  assert.deepEqual(visit.map((r) => [r.bookedBy, r.nights, r.status]), [[asha.cardno, 0, 'pending checkin']]);
 
-  await multiDayAgain(me);
+  // The page keeps its place, so bring the choice of who out from under the header.
+  await me.swipe('50%,30%', '50%,90%');
+  await me.press('Guest');
+  await guest(me, 1, tara.phone);
+  await me.see(/Tara Guest/);
+  await me.press('Add More Guests');
+  await removeSecond(me, 'Details for Guest - 2');
+  await me.press('Book Now');
+  await me.see('Booking Successful');
+  const visits = await rooms(me, kishor.cardno, tara.cardno);
+  assert.deepEqual(visits.filter((r) => r.nights === 0).map((r) => [r.cardno, r.bookedBy, r.status]).sort(), [
+    [kishor.cardno, asha.cardno, 'pending checkin'],
+    [tara.cardno, asha.cardno, 'pending checkin']
+  ].sort());
+});
+
+flow('Books two other Mumukshus, with an Adhyayan, food and travel for both', {}, async (me) => {
+  const { asha, dev, kishor } = me.world.people;
+  await book(me, 'Raj Sharan');
   await me.pick(12);
   await me.pick(14);
   await me.press('Mumukshus');
@@ -128,18 +137,6 @@ flow('Books a known guest and a new one, after trying a member\'s number', {}, a
   const { asha, dev, tara } = me.world.people;
   const nina = '5888888888';
   await book(me, 'Raj Sharan');
-  await me.tap('One Day Visit');
-  await me.pick(1);
-  await me.press('Guest');
-  await guest(me, 1, tara.phone);
-  await me.see(/Tara Guest/);
-  await me.press('Add More Guests');
-  await removeSecond(me, 'Details for Guest - 2');
-  await me.press('Book Now');
-  await me.see('Booking Successful');
-  await me.tap('OK');
-
-  await multiDayAgain(me);
   await me.pick(2);
   await me.pick(4);
   await me.press('Guest');
@@ -149,19 +146,19 @@ flow('Books a known guest and a new one, after trying a member\'s number', {}, a
   await me.press('Add More Guests');
   await guest(me, 2, nina);
   await me.see(/Guest not found/);
-  await tapMiddle(me, 'Guest Name');
+  await tapMiddle(me, { text: 'Guest Name', below: 'Guest Name' }); // the box, not its label
   await me.steps({ inputText: 'Nina Visitor' });
   await me.done();
   await tapMiddle(me, /Select Gender/);
   await me.tap('Female');
   await tapMiddle(me, /Select Guest Type/);
   await me.tap('Friend');
-  await tapMiddle(me, { text: 'Any Floor', below: 'Details for Guest - 2' });
+  await tapMiddle(me, { text: 'Any Floor', below: 'Guest Type' }); // only the new guest has that field
   await me.tap('Only Ground Floor');
   await me.picture('known and new guest');
   await me.press('Book Now');
 
-  await me.see('Booking Details');
+  await me.see('Guest Booking Details');
   await me.tapIcon('Raj Prasad Booking');
   await tick(me, /Select Guests, /, /Nina Visitor/);
   await me.tap('Continue');

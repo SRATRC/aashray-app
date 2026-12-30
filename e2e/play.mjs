@@ -6,11 +6,15 @@
 //   curl -s localhost:9009 -d "look()"        what is on the screen, in words; the picture is in e2e/.out/play.png
 import fs from 'node:fs';
 import http from 'node:http';
+import { registerHooks } from 'node:module';
 import path from 'node:path';
 import { testApp } from './lib/bundle.mjs';
 import { OUT } from './lib/common.mjs';
 import { flow, flows, person } from './lib/flow.mjs';
 import { begin, openLane, runFlow, words } from './lib/lane.mjs';
+
+// A test file is read again before every run, and so are the steps it shares with other tests.
+registerHooks({ resolve: (what, from, next) => next(/\/_[^/]+$/.test(what) && from.parentURL?.includes('?') ? `${what}?${from.parentURL.split('?')[1]}` : what, from) });
 
 const platform = process.argv[2] || 'ios';
 const lane = await openLane(platform, await testApp(platform));
@@ -31,11 +35,11 @@ const more = {
       await import(`${new URL(f, folder)}?${Date.now()}`);
     }
     const out = [];
-    for (const f of flows.filter((x) => `${x.file} ${x.name}`.toLowerCase().includes(word.toLowerCase()))) {
+    for (const f of flows.filter((x) => (!x.options.only || x.options.only === platform) && `${x.file} ${x.name}`.toLowerCase().includes(word.toLowerCase()))) {
       f.slug = 'play';
       const r = await runFlow(lane, f);
       fs.writeFileSync(path.join(OUT, `steps-${platform}.txt`), lane.steps.join('\n'));
-      out.push(`${r.known ? '! known fault, failed as expected:' : r.ok ? '✓' : '✗'} ${f.name} ${r.seconds}s${r.ok && !r.known ? '' : `\n  ${r.error}\n${fs.readFileSync(r.see.replace('.png', '.txt'), 'utf8').split('On the screen:')[1]}`}`);
+      out.push(`${r.known ? '! known fault, failed as expected:' : r.ok ? '✓' : '✗'} ${f.name} ${r.seconds}s${r.ok && !r.known ? '' : `\n  ${r.error}\n${r.see ? fs.readFileSync(r.see.replace('.png', '.txt'), 'utf8').split('On the screen:')[1] : ''}`}`);
     }
     return out.join('\n');
   },

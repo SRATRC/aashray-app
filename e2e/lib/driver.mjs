@@ -67,7 +67,8 @@ export async function startDriver(phone) {
         (n.c || []).forEach(read);
       };
       [screen.elements ?? screen].flat().forEach(read);
-      const [width, height] = [Math.max(...all.map((e) => e.x2)), Math.max(...all.map((e) => e.y2))];
+      // The screen itself. On an iPhone it comes first, and a page can go on below it. On Android nothing goes on below it, and a small bar comes first.
+      const { x2: width, y2: height } = phone.platform === 'ios' ? all.find((e) => !e.x1 && !e.y1) : { x2: Math.max(...all.map((e) => e.x2)), y2: Math.max(...all.map((e) => e.y2)) };
       const found = all.find((e) => e.text === text) || all.find((e) => e.text.includes(text));
       if (!found) throw new Error(`"${text}" is not on the screen`);
       return { x: Math.round(((found.x1 + found.x2) / 2 / width) * 100), y: Math.round(((found.y1 + found.y2) / 2 / height) * 100) };

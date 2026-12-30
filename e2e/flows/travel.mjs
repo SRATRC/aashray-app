@@ -29,7 +29,9 @@ async function luggage(me, field, ...items) {
   await tapMiddle(me, field);
   await me.wait(600);
   for (const item of items) await me.press(item);
+  await me.wait(600); // the button moves up as the chosen chips appear; a tap on the move is lost
   await me.tap(/^Select \(/);
+  await me.gone(/^Select \(/);
 }
 
 /** The time of the flight or train: quarter to the hour the clock shows now on Android, the hour itself on an iPhone. */
@@ -44,9 +46,17 @@ async function flightTime(me) {
   await me.tap('OK');
 }
 
+/** press() can stop with the button under the round QR button, so it is lifted first. */
+async function bookNow(me) {
+  await me.reach('Book Now');
+  await me.swipe('8%,75%', '8%,35%');
+  await me.wait(1500); // a tap while the page still slides lands on the field above and opens its list
+  await me.tap('Book Now');
+}
+
 /** From the filled form to "Request Received". */
 async function send(me) {
-  await me.press('Book Now');
+  await bookNow(me);
   await me.tap('Continue');
   await me.see('Review Booking');
   await me.press(/^Confirm( Booking)?$/);
@@ -116,7 +126,7 @@ flow('Raj Pravas: a full car for a Mumukshu, to the station after an Adhyayan, w
     [me.day(5), RC, 'Railway Station (CSMT)', 'Full Car', 4, 'NONE', 1, asha.cardno]
   );
   await me.tap('View Request Details');
-  if (!me.ios) await me.swipe('90%,16%', '20%,16%');
+  await me.swipe('90%,16%', '20%,16%');
   await me.tap('Raj Pravas');
   await me.see(/Booked For.*Dev Mehta/);
   await me.picture('booked for a Mumukshu');
@@ -127,7 +137,7 @@ flow('Raj Pravas: an unfinished form cannot be sent, Utsav days offer Utsav plac
   await book(me, 'Raj Pravas');
   await me.pick(34);
   // Book Now stays switched off until the form is complete.
-  await me.press('Book Now');
+  await bookNow(me);
   await me.gone('Add Ons');
   await tapMiddle(me, 'Select Pickup Location');
   await me.wait(600);
@@ -136,11 +146,13 @@ flow('Raj Pravas: an unfinished form cannot be sent, Utsav days offer Utsav plac
   for (let i = 0; i < 3; i++) await me.swipe('50%,90%', '50%,58%', 600);
   await me.press('Other (enter location in comments)');
   await luggage(me, 'Select any Luggage', '2 Cabin Bags');
-  await me.press('Book Now');
+  await bookNow(me);
   await me.gone('Add Ons');
   await tapMiddle(me, COMMENTS);
   await me.type(COMMENTS, 'Thane station');
-  await me.steps('hideKeyboard'); // Enter would only start a new line here
+  // Enter would only start a new line here. Maestro's way on the iPhone drags the page and can open the luggage list.
+  if (me.ios) await me.tap('Comments');
+  else await me.steps('hideKeyboard');
   await send(me);
   const [ride] = await trips(me, asha.cardno);
   assert.deepEqual([ride.date, ride.pickup_point, ride.drop_point, ride.comments, ride.luggage], [me.day(34), 'Other (enter location in comments)', RC, 'Thane station', '2 Cabin Bags']);
@@ -152,7 +164,7 @@ flow('Raj Pravas: a second ride the same way on the same day is refused', { as: 
   await me.pick(1);
   await place(me, 'Select Pickup Location', 'Amar Mahal');
   await luggage(me, 'Select any Luggage', '2 Suitcases');
-  await me.press('Book Now');
+  await bookNow(me);
   await me.see('Travel already booked for this direction on the selected date');
   await me.picture('already booked');
   await me.tap('Okay');

@@ -62,3 +62,14 @@ export function run(command, args, { cwd = ROOT, env = process.env, log, sync, q
 }
 
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let heat = { at: 0, level: 0 };
+/** 0 or 1 is fine. From 2 on the Mac is so hot that it switches cores off and halves the speed of the rest. */
+export function hot() {
+  if (Date.now() - heat.at > 30_000) {
+    const { stdout } = spawnSync('notifyutil', ['-g', 'com.apple.system.thermalpressurelevel'], { encoding: 'utf8' });
+    heat = { at: Date.now(), level: Number(stdout?.trim().split(' ').pop()) || 0 };
+  }
+  return heat.level > 1;
+}
+/** How much slower than usual the phones are now, from 1 to 4, because of other work or heat. The tests wait that much longer. */
+export const busy = () => Math.min(4, Math.max(hot() ? 3 : 1, os.loadavg()[0] / os.cpus().length));

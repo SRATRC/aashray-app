@@ -1,5 +1,6 @@
 // Signing in and out, a new member's first day, links, and the notices about new versions.
 import { assert, flow } from '../lib/flow.mjs';
+import { choosePhoto, givePhotos } from './_steps.mjs';
 
 /** The iPhone's number pad has no key that closes it. */
 const closeKeys = (me) => (me.ios ? me.tap(/Sign in to continue/) : me.done());
@@ -17,9 +18,6 @@ async function signIn(me, phone, password) {
   await me.done();
   await me.tap('Sign In');
 }
-
-/** The test server's request recorder swallows uploaded files. A fresh world has no recorder. */
-const stopRecording = (me) => fetch(`http://127.0.0.1:${me.ios ? 9001 : 9041}/reset`, { method: 'POST' });
 
 const card = async (me, who) => (await me.db('SELECT * FROM card_db WHERE cardno = ?', [me.world.people[who].cardno]))[0];
 const tempPassword = async (me) => (await me.sent()).whatsapp.find((m) => m.template === 'password_reset_app')?.text[0];
@@ -92,31 +90,23 @@ flow('A new member logs out, comes back and adds a photo', { as: 'nisha' }, asyn
   await me.see('Sign In');
   await signIn(me, nisha.phone, me.world.password);
   await me.see('Upload My Picture');
-  // The iPhone's photo picker shows nothing to the tests, so it is tapped by place. The Android test phone has no photos.
-  if (!me.ios) return;
-
-  const at = (point) => me.steps({ tapOn: { point } });
-  const choosePhoto = async () => {
-    await me.tap('Upload My Picture');
-    await me.wait(5000); // the picker draws late
-    await at('16%,40%');
-    await me.wait(2000);
-    await at('90%,92%');
-  };
-  await me.tap('Upload My Picture');
+  await givePhotos(me);
+  const upload = () => me.tap('Upload My Picture');
+  // Closing the picker without a photo comes back to the same step.
+  await upload();
   await me.wait(5000); // the picker draws late
-  await at('9%,11%');
+  // The iPhone's close button shows nothing to the tests, and can ignore a tap while the picker is still sliding in.
+  await me.steps(me.ios ? { repeat: { times: 4, while: { notVisible: 'Step 1' }, commands: [{ tapOn: { point: '9%,11%' } }] } } : { pressKey: 'back' });
   await me.see('Upload My Picture', 'Step 1');
 
-  await stopRecording(me);
   await me.network('down', { match: 'profile/upload' });
-  await choosePhoto();
+  await choosePhoto(me, upload);
   await me.see(/Upload failed/);
   assert.equal((await card(me, 'nisha')).pfp, null);
   await me.network('up');
-  await choosePhoto();
+  await choosePhoto(me, upload);
   await me.see('Complete Your Profile');
-  assert.match((await card(me, 'nisha')).pfp, /\.jpe?g$/);
+  assert.match((await card(me, 'nisha')).pfp, /\.(jpe?g|png)$/);
   assert.equal((await me.sent()).uploads.length, 1);
 
   await me.press('Logout');
@@ -151,7 +141,7 @@ flow('A new member sends an empty profile, then goes through every list', { as: 
   await me.steps({ inputText: 'zz' });
   await me.see('No Centres Found');
   await me.tap('Clear Search');
-  await me.tap('Pune');
+  await me.tap('Mumbai'); // the keyboard is still up and covers the end of the list
 
   // Changing the country must forget the state and city of the old one.
   await list(me, 'Select Country');

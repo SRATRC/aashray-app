@@ -4,13 +4,13 @@ import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { CACHE, run, say, wait } from './common.mjs';
+import { CACHE, busy, run, say, wait } from './common.mjs';
 
 /** Not the real app's name, so the one you are working on stays installed next to it. */
 export const APP_ID = 'org.vitraagvigyaan.aashray.e2e';
 const SDK = process.env.ANDROID_HOME || path.join(os.homedir(), 'Library/Android/sdk');
 const ADB = path.join(SDK, 'platform-tools/adb');
-const sh = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+const sh = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 });
 
 export async function startPhone(platform) {
   return platform === 'ios' ? iphone() : android();
@@ -77,7 +77,8 @@ async function android() {
     const name = names.find((n) => n === process.env.E2E_ANDROID) || names.find((n) => /test/i.test(n)) || names[0];
     if (!name) throw new Error('No Android emulator on this Mac. Add one in Android Studio: Device Manager.');
     const log = fs.openSync(path.join(CACHE, 'emulator.log'), 'w');
-    emulator = spawn(path.join(SDK, 'emulator/emulator'), ['-avd', name, '-no-window', '-no-audio', '-no-boot-anim', '-no-snapshot-save'], { stdio: ['ignore', log, log], detached: true });
+    // With the 2 GB a new emulator gets, Android runs out of memory after an hour of tests and dies.
+    emulator = spawn(path.join(SDK, 'emulator/emulator'), ['-avd', name, '-memory', '3072', '-no-window', '-no-audio', '-no-boot-anim', '-no-snapshot'], { stdio: ['ignore', log, log], detached: true });
     emulator.unref();
     for (let i = 0; !id; i++) {
       if (i > 180) throw new Error(`The Android emulator did not start (${CACHE}/emulator.log).`);
@@ -113,9 +114,14 @@ async function android() {
       }
       adb('shell', 'pm', 'grant', APP_ID, 'android.permission.POST_NOTIFICATIONS');
     },
-    /** Android's own way to hide the keyboard; Maestro's presses Back, which can leave the screen. */
+    /** The back gesture from the edge, as a member does it: it only hides the keyboard. A back or escape key sent from here would close a pop-up with it. */
     closeKeyboard: async () => {
-      if (/mInputShown=true/.test(adb('shell', 'dumpsys', 'input_method'))) adb('shell', 'input', 'keyevent', '111');
+      const shown = () => /true/.test(adb('shell', 'dumpsys input_method | grep -m1 mInputShown || true'));
+      if (!shown()) return wait(300);
+      const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(\d+)\s*$/).slice(1).map(Number);
+      adb('shell', 'input', 'swipe', '2', `${Math.round(h * 0.375)}`, `${Math.round(w * 0.46)}`, `${Math.round(h * 0.375)}`, '150');
+      await wait(500 * busy());
+      if (shown()) adb('shell', 'input', 'keyevent', '111'); // a phone with three buttons has no such gesture
       await wait(300);
     },
     app: APP_ID,

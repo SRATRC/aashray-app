@@ -1,10 +1,18 @@
 // Steps several tests share.
+import { fileURLToPath } from 'node:url';
+
+/** Waits until the home page has drawn. A busy machine can take longer than me.tab() waits. */
+export const ready = (me) => me.steps({ extendedWaitUntil: { visible: { text: 'Quick Access' }, timeout: 60000 } });
+
+/** Waits longer than me.see() does, for the first screen after a start or a link on a busy machine. */
+export const slow = (me, text) => me.steps({ extendedWaitUntil: { visible: { text: `(?s)(.*, )?${text}(, .*)?` }, timeout: 60000 } });
 
 /** Opens Book Now on one of its pages: Raj Adhyayan, Raj Sharan, Raj Prasad, Raj Pravas, Raj Utsav or Flat. */
 export async function book(me, page) {
   await me.tab('Book Now');
+  await me.see(/(Raj \w+|Flat) Booking/);
   if (page === 'Raj Adhyayan') return me.see('Raj Adhyayan Booking');
-  if (/Utsav|Flat/.test(page) || (!me.ios && /Pravas/.test(page))) await me.swipe('90%,16%', '20%,16%');
+  if (/Utsav|Flat|Pravas/.test(page)) await me.swipe('90%,16%', '20%,16%');
   await me.tap(page);
   await me.see(`${page} Booking`);
 }
@@ -13,20 +21,20 @@ export async function book(me, page) {
 export async function bookings(me, page) {
   await me.tab('Bookings');
   if (page === 'Raj Adhyayan') return me.see('Raj Adhyayan Booking');
-  if (/Utsav/.test(page) || (!me.ios && /Pravas/.test(page))) await me.swipe('90%,16%', '20%,16%');
+  if (/Utsav|Pravas/.test(page)) await me.swipe('90%,16%', '20%,16%');
   await me.tap(page);
   await me.see(`${page} Booking`);
 }
 
 /** Chooses from a list that slides up. `field` is what the field shows now. */
 export async function choose(me, field, ...options) {
-  await me.press(field);
+  await tapMiddle(me, field);
   for (const o of options) await me.tap(o);
   if (options.length > 1) await me.tap(/^(Done|Confirm|Apply|Select \()/);
 }
 
-/** Puts the keyboard away. On Android me.done() can fail, when what adb prints about the keyboard is too long for it. */
-export const hideKeyboard = (me) => (me.ios ? me.done() : me.steps({ pressKey: 'Enter' }));
+/** Puts the keyboard away. */
+export const hideKeyboard = (me) => me.done();
 
 const pattern = (t) => (t instanceof RegExp ? `(?s).*(${t.source}).*` : `(?s)(.*, )?${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(, .*)?`);
 
@@ -49,4 +57,22 @@ export async function pay(me, amount, button = 'Pay Now') {
   await me.see(`Rs ${amount}`);
   await me.tap('Pay now');
   await me.see('Booking Confirmed');
+}
+
+/** The Android test phone starts with no photos. */
+export const givePhotos = (me) => (me.ios ? undefined : me.steps({ addMedia: [fileURLToPath(new URL('../../src/assets/images/icon.png', import.meta.url))] }));
+
+/** Picks a photo with the phone's own picker, which has its own buttons on each phone. `open` is what brings the picker up. */
+export async function choosePhoto(me, open) {
+  await open();
+  await me.wait(5000); // the picker draws late
+  if (me.ios) {
+    await me.steps({ tapOn: { point: '16%,40%' } });
+    await me.wait(2000);
+    return me.steps({ tapOn: { point: '90%,92%' } });
+  }
+  await me.steps({ tapOn: { text: 'Photo taken on.*', index: 0 } });
+  await me.wait(1500);
+  await me.steps({ runFlow: { when: { visible: 'Done' }, commands: [{ tapOn: 'Done' }] } });
+  await me.tap('CROP');
 }

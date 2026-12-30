@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { changedFunctions, readCode, usedBy } from './lib/code.mjs';
-import { CACHE, HERE, NODE, OUT, git, run, say, wait } from './lib/common.mjs';
+import { CACHE, HERE, NODE, OUT, git, hot, run, say, wait } from './lib/common.mjs';
 import { compare } from './lib/looks.mjs';
 import { isRelease, tellIfPushed } from './push.mjs';
 import { forgetRequests, requestsFolder, saveRequests } from './lib/requests.mjs';
@@ -100,29 +100,41 @@ async function main() {
   report(code, before, flows, results, await lint);
 }
 
+let warned = false;
 async function onPhone(platform, queue, code, before, results) {
   const { testApp } = await import('./lib/bundle.mjs');
   const { openLane, runFlow } = await import('./lib/lane.mjs');
   const app = await testApp(platform);
-  let lane = await openLane(platform, app);
+  const ready = async () => {
+    // An emulator that is just switching off is still on the list for a moment. The second try starts a new one.
+    const lane = await openLane(platform, app).catch(() => openLane(platform, app));
+    // On a busy Mac Android covers the app with "System UI isn't responding". That is about the Mac, not about the app.
+    if (platform === 'android') await lane.phone.shell('settings', 'put', 'global', 'hide_error_dialogs', '1');
+    return lane;
+  };
+  let lane = await ready();
   try {
     for (const f of queue) {
+      if (hot() && !warned) {
+        say('The Mac is hot and has slowed itself down, so this takes about three times as long. Lid open, power cable in, and it speeds up again.');
+        warned = true;
+      }
       let r = await runFlow(lane, f);
       if (!r.ok) {
         const first = r.error;
         // A phone that stopped answering is started again; a real mistake fails twice.
         if (/did not answer|driver|device/i.test(first)) {
           await lane.close().catch(() => {});
-          lane = await openLane(platform, app);
+          lane = await ready();
         }
         r = await runFlow(lane, f);
         if (r.ok) r.shaky = first.split('\n')[0];
       }
       results.push(r);
       if (r.ok) keep(platform, f, r, code, before);
-      if (r.ok && !r.known && !process.env.E2E_DAY && (platform === 'ios' || f.options.only)) r.asked = await saveRequests(lane, f, r.requests);
+      if (r.ok && !r.known && !process.env.E2E_DAY && (platform === 'ios' || f.options.only)) r.asked = await saveRequests(lane, f, r.requests).catch((e) => say(`    (its requests were not saved: ${e.message.split('\n')[0]})`));
       say(`${r.known ? '!' : r.ok ? (r.shaky ? '~' : '✓') : '✗'} ${PHONES[platform].padEnd(7)} ${f.name}  ${r.seconds}s${r.looks?.length ? `  looks different: ${r.looks.map((l) => l.label).join(', ')}` : ''}${r.shaky ? `  only passed the second time: ${r.shaky}` : ''}${r.known ? `  known: ${r.known}` : ''}`);
-      if (!r.ok) say(`${r.error.split('\n').map((l) => `    ${l}`).join('\n')}\n    ${r.see}`);
+      if (!r.ok) say(`${r.error.split('\n').map((l) => `    ${l}`).join('\n')}${r.see ? `\n    ${r.see}` : ''}`);
     }
   } finally {
     await lane.close().catch(() => {});
@@ -131,7 +143,7 @@ async function onPhone(platform, queue, code, before, results) {
 
 /** Remembers a pass, and compares its pictures with the ones from the main branch. */
 function keep(platform, f, r, code, before) {
-  const { uses, missing } = usedBy(code, Object.keys(r.runs));
+  const { uses, missing } = usedBy(code, Object.keys(r.runs).filter((id) => !id.includes('?ctx='))) /* expo-router's list of screens is no file */;
   if (missing.length) say(`    (unknown functions: ${missing.slice(0, 3).join(', ')})`);
   const old = before && passOf(before, platform, f).pass;
   const from = path.join(OUT, 'pictures', platform);

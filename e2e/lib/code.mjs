@@ -118,8 +118,10 @@ export function usedBy(code, ran) {
   const missing = [];
   for (const id of ran) {
     const [file, name] = id.split('#');
-    const all = code.files[file]?.functions.filter((x) => x.name === name);
-    if (!all?.length) {
+    const its = code.files[file]?.functions || [];
+    let all = its.filter((x) => x.name === name);
+    if (!all.length) all = its.filter((x) => name.endsWith(`line ${x.line}`)); // a type cast around a function hides its name on the phone
+    if (!all.length) {
       missing.push(id);
       continue;
     }

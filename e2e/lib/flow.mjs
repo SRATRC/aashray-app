@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { OUT, wait } from './common.mjs';
+import { OUT, busy, wait } from './common.mjs';
 
 export { assert };
 export const flows = [];
@@ -42,10 +42,12 @@ export function person(lane) {
     lane.steps.push(what);
   };
   const name = (t) => (typeof t === 'string' ? t : t instanceof RegExp ? String(t) : JSON.stringify(t, (_, v) => (v instanceof RegExp ? String(v) : v)));
+  // On a busy Mac everything on the phone takes longer, so every limit moves along.
+  const longer = (x) => (Array.isArray(x) ? x.map(longer) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, /timeout/i.test(k) && v > 0 ? Math.round(v * busy()) : longer(v)])) : x);
   const act = async (what, steps) => {
     say(what);
     try {
-      await driver.run(steps);
+      await driver.run(longer(steps));
     } catch (e) {
       throw Object.assign(new Error(`${what}: ${e.message.split('\n')[0]}`), { stack: '' });
     }
@@ -54,7 +56,7 @@ export function person(lane) {
   const touch = (t) => ({ tapOn: { ...find(t), retryTapIfNoChange: false, ...(!ios && { waitToSettleTimeoutMs: 400 }) } });
   const shown = (t, timeout = 15000) => ({ extendedWaitUntil: { visible: find(t), timeout } });
   const me = {
-    ios, assert, world: lane.world, wait,
+    ios, assert, world: lane.world, wait: (ms) => wait(ms * busy()),
     /** The day this many days from today in India, as 2027-01-14. */
     day: (n = 0) => new Date(Date.parse(`${lane.world.today}T00:00:00Z`) + n * 86400e3).toISOString().slice(0, 10),
 
@@ -70,7 +72,11 @@ export function person(lane) {
     /** Taps the icon at the right end of the row with this text, such as the plus of an add-on. The icons have no name. */
     tapIcon: async (t, x = 90) => {
       await me.see(t);
-      const { y } = await driver.where(t);
+      let { y } = await driver.where(t);
+      if (y > 85) {
+        await me.reach(t);
+        ({ y } = await driver.where(t));
+      }
       await act(`tap the icon next to ${t}`, [{ tapOn: { point: `${x}%,${y}%` } }]);
     },
     /** Taps twice as fast as a finger can, to check that nothing happens twice. */
@@ -100,6 +106,9 @@ export function person(lane) {
     steps: (...steps) => act('steps', steps),
     /** Closes the app and starts it again, still signed in. */
     restart: async (at) => {
+      // Only once the app has kept who is signed in; closed before that, it would forget.
+      for (let i = 0; !lane.started && i < 600; i++) await wait(100);
+      await wait(1000);
       say('restart the app');
       lane.next = { storage: null, at };
       await lane.launch();
@@ -128,7 +137,7 @@ export function person(lane) {
     /** Waits until a check of the database or the messages holds. */
     until: async (what, check, timeout = 10000) => {
       say(`until ${what}`);
-      for (const end = Date.now() + timeout; ; await wait(200)) {
+      for (const end = Date.now() + timeout * busy(); ; await wait(200)) {
         const answer = await check();
         if (answer && (!Array.isArray(answer) || answer.length)) return answer;
         if (Date.now() > end) throw Object.assign(new Error(`never happened: ${what}`), { stack: '' });

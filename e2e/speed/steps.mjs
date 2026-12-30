@@ -31,7 +31,7 @@ export const sections = (day) => ({
   Profile: [['tab', '/profile'], ['scroll', 250, 6], ['open', '/profile/profileDetails', 2000], ['scroll', 300, 10], ['type', 'Address', '12 Main Street'], ['back']]
 });
 
-/** Asha with years of use behind her: 90 days of meals, 40 stays, 40 trips and everything they cost. */
+/** Asha with years of use behind her: 90 days of meals, 40 stays, 40 trips, 40 repairs, 30 Adhyayans and everything they cost. */
 export async function busyMember({ db, world, day }) {
   const { asha } = world.people;
   const rows = (n, f) => Array.from({ length: n }, (_, i) => f(i));
@@ -41,5 +41,8 @@ export async function busyMember({ db, world, day }) {
   await add('food_db', 'id, cardno, date, breakfast, lunch, dinner, spicy', rows(90, (i) => [id(1, i), asha.cardno, day(i + 60), 1, 1, 1, 0]));
   await add('room_booking', 'bookingid, cardno, roomno, checkin, checkout, nights, roomtype, status, gender', rows(40, (i) => [id(2, i), asha.cardno, '19A', day(60 + i * 3), day(62 + i * 3), 2, 'nac', i % 5 ? 'pending checkin' : 'pending', 'F']));
   await add('travel_db', 'bookingid, cardno, date, pickup_point, drop_point, type, luggage, status', rows(40, (i) => [id(3, i), asha.cardno, day(60 + i * 3), 'Dadar', 'Research Centre', 'regular', '1 Suitcase', 'waiting']));
+  await add('maintenance_db', 'bookingid, requested_by, department, work_detail, area_of_work, status', rows(40, (i) => [id(4, i), asha.cardno, 'Electrical', `Light ${i + 1} is not working`, 'Room 19A', i % 2 ? 'open' : 'closed']));
+  await add('shibir_db', 'id, name, speaker, month, start_date, end_date, total_seats, available_seats, food_allowed, amount', rows(30, (i) => [500 + i, `Study ${i + 1} Adhyayan`, 'Pujya Test Speaker', 'April', day(80 + i * 4), day(82 + i * 4), 40, 30, 1, 500]));
+  await add('shibir_booking_db', 'bookingid, cardno, shibir_id, status', rows(30, (i) => [id(5, i), asha.cardno, 500 + i, 'confirmed']));
   await add('transactions', 'cardno, bookingid, category, amount, discount, status', rows(120, (i) => [asha.cardno, id(2, i % 40), 'room', 1400, 0, i % 4 ? 'completed' : 'pending']));
 }

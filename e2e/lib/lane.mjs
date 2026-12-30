@@ -24,7 +24,7 @@ export async function openLane(platform, app, { fingers = true } = {}) {
   if (!BACKEND) throw new Error('Put aashray-backend next to this project, or set AASHRAY_BACKEND to its folder.');
   const port = MAC_PORT[platform];
   const { startStack } = await import(pathToFileURL(path.join(BACKEND, 'e2e/stack.mjs')).href);
-  const lane = { platform, clock: startOf(), steps: [], problems: [], runs: new Map(), next: null };
+  const lane = { platform, clock: startOf(), steps: [], problems: [], runs: new Map(), earlier: new Map(), next: null };
   const [phone, stack] = await Promise.all([startPhone(platform), startStack({ port, clockOffset: lane.clock, picture: `http://localhost:${APP_PORTS[1]}/face.png` })]);
   Object.assign(lane, { phone, stack, world: stack.world });
   const link = await answerTheApp(lane, port + 5);

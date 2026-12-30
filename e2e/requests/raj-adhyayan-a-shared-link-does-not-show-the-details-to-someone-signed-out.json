@@ -1,0 +1,4 @@
+{"flow":"Raj Adhyayan: a shared link does not show the details to someone signed out","steps":[
+{"ask":"GET /api/v1/updates?os=ios","headers":{"x-app-version":"1.1.65","x-os-version":"27.0","x-platform":"ios"},"status":200,"shape":{"message":"text","data":{"latestVersion":"text","mandatory":"boolean","releaseNotes":"text","updateType":"text","targetVersion":"text","targetReleaseNotes":"text","minOsVersion":"nothing"}}},
+{"ask":"GET /api/v1/updates?os=ios","headers":{"x-app-version":"1.1.65","x-os-version":"27.0","x-platform":"ios"},"status":200,"shape":{"message":"text","data":{"latestVersion":"text","mandatory":"boolean","releaseNotes":"text","updateType":"text","targetVersion":"text","targetReleaseNotes":"text","minOsVersion":"nothing"}}}
+]}
